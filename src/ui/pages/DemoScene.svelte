@@ -6,6 +6,8 @@
   import { translate, type MessageKey } from '../../i18n';
   import type { PageKey } from '../../i18n/pages';
   import { explainOnce } from './demo-explain';
+  import Mascot from '../brand/Mascot.svelte';
+  import { cardMood } from '../brand/moods';
 
   interface Props {
     settings: Settings;
@@ -139,9 +141,12 @@
       </p>
       {#if active?.line === line.id}
         <div class="card" role="status" aria-live="polite" aria-busy={busy}>
-          {#if result}
-            <span class="chip">{translate(settings.uiLang, `type.${result.type}` as MessageKey)}</span>
-          {/if}
+          <span class="chead">
+            <Mascot mood={cardMood(error ? 'error' : busy ? 'loading' : 'done', saved)} size={34} sparks />
+            {#if result}
+              <span class="chip">{translate(settings.uiLang, `type.${result.type}` as MessageKey)}</span>
+            {/if}
+          </span>
           {#if error}
             <p class="err">{error}</p>
           {:else if !text}
@@ -227,6 +232,13 @@
     text-underline-offset: 5px;
   }
 
+  .group,
+  .group:active,
+  .group:hover {
+    box-shadow: none;
+    transform: none;
+  }
+
   .group:hover {
     text-decoration-color: currentColor;
   }
@@ -249,6 +261,12 @@
 
   .card p {
     margin: 0;
+  }
+
+  .chead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .chip {

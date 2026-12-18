@@ -1,4 +1,5 @@
 import baseCss from './styles/base.css?inline';
+import { ensureOverlayFont } from './fonts';
 import tokensCss from './styles/tokens.css?inline';
 import { composedAncestors, composedContains, elementAtPoint, fullscreenElementFor } from '../utils/dom';
 
@@ -38,6 +39,7 @@ export class OverlayHost {
   ) {
     this.host = document.createElement(HOST_TAG);
     this.shadow = this.host.attachShadow({ mode: 'open' });
+    ensureOverlayFont();
     const style = document.createElement('style');
     style.textContent = `${tokensCss}\n${baseCss}`;
     this.root = document.createElement('div');

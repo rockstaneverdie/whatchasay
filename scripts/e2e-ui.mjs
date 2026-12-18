@@ -207,3 +207,59 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await setStorage(ctx, { settings: { theme: 'auto' } });
   return { dir };
 };
+
+/** Frames of the welcome introduction (mascot "hello" + wordmark), for review and a GIF. */
+uiScenarios['ui-mascot-frames'] = async (ctx) => {
+  if (ctx.browser !== 'chrome') return { skipped: 'Chrome only' };
+  const { driver } = ctx;
+  await driver.get(`${ctx.ext}/welcome.html`);
+  await clearStorage(ctx);
+  await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru' } });
+  await driver.navigate().refresh();
+  const frames = [];
+  const t0 = Date.now();
+  for (let i = 0; i < 16; i++) {
+    const name = `mascot-hello-${String(i).padStart(2, '0')}`;
+    await ctx.shot(name);
+    frames.push(Date.now() - t0);
+    await ctx.sleep(180);
+  }
+  return { frames: frames.length, ms: frames.at(-1) };
+};
+
+/** brand/preview.png: the logo, the mascot's moods and the colours, rendered from the real components. */
+uiScenarios['ui-brand-preview'] = async (ctx) => {
+  if (ctx.browser !== 'chrome') return { skipped: 'Chrome only' };
+  const { driver } = ctx;
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const logo = (c) =>
+    readFileSync(`${ctx.root}/brand/logo-horizontal-${c}.svg`, 'utf8').replace(
+      /width="\d+" height="\d+"/,
+      'style="height:56px;width:auto;max-width:100%"',
+    );
+  await driver.get(`${ctx.ext}/welcome.html`);
+  await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+    width: 1400,
+    height: 520,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await driver.executeScript(
+    `const [black, white] = arguments;
+    document.documentElement.style.overflow = 'hidden'; document.body.innerHTML = '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:520px;overflow:hidden;font-family:Nunito">' +
+      '<div style="background:#fff;padding:56px;display:grid;gap:40px;align-content:center">' + black + '<div id="moods-l" style="display:flex;flex-wrap:wrap;gap:14px"></div></div>' +
+      '<div style="background:#100d0f;color:#fff;padding:56px;display:grid;gap:40px;align-content:center">' + white + '<div style="display:flex;gap:12px">' +
+      '<span style="background:#ff3d71;color:#2b0512;padding:6px 14px;border-radius:999px;font-weight:800">#FF3D71</span>' +
+      '<span style="background:#fff;color:#161214;padding:6px 14px;border-radius:999px;font-weight:800">Nunito ExtraBold</span></div></div></div>';`,
+    logo('black'),
+    logo('white'),
+  );
+  // The moods, drawn from the pose data the extension uses.
+  const { execSync } = await import('node:child_process');
+  const svgs = JSON.parse(execSync('pnpm exec tsx scripts/mood-svgs.ts', { cwd: ctx.root }).toString());
+  await driver.executeScript(`document.getElementById('moods-l').innerHTML = arguments[0]`, svgs.join(''));
+  await ctx.sleep(400);
+  writeFileSync(`${ctx.root}/brand/preview.png`, await driver.takeScreenshot(), 'base64');
+  await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
+  return { written: 'brand/preview.png', moods: svgs.length };
+};

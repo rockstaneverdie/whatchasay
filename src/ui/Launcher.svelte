@@ -4,7 +4,8 @@
   import { trackTitle } from '../core/player/page-tracks';
   import type { OverlayActions } from './actions';
   import type { OverlayState } from './state.svelte';
-  import Mark from './brand/Mark.svelte';
+  import Mascot from './brand/Mascot.svelte';
+  import { cardMood } from './brand/moods';
 
   interface Props {
     ui: OverlayState;
@@ -47,7 +48,13 @@
     aria-haspopup="menu"
     aria-expanded={ui.menuOpen}
     title={ui.t('launcher.title')}
-    onclick={toggleMenu}><Mark /></button
+    onclick={toggleMenu}
+    ><Mascot
+      mood={ui.card ? cardMood(ui.card.status, !!ui.card.saved) : ui.menuOpen ? 'curious' : 'idle'}
+      size={30}
+      react
+      sparks
+    /></button
   >
 
   {#if ui.menuOpen}
@@ -187,8 +194,9 @@
   }
 
   .fab :global(svg) {
-    width: 26px;
-    height: 26px;
+    width: 27px;
+    height: auto;
+    color: var(--text);
   }
 
   .menu {

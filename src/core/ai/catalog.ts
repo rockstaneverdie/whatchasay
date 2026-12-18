@@ -36,10 +36,6 @@ export interface ProviderDef {
   preferredModels: (string | RegExp)[];
   /** Hides models that cannot write text (embeddings, speech, images). */
   hideModel?: RegExp;
-  /** Brand tint for the monogram tile. */
-  tint: string;
-  /** One or two letters, or 'sparkle' for Gemini's star. */
-  glyph: string;
   blurb: L10n;
   /** One-line setup hint under the key field. */
   hint?: L10n;
@@ -69,8 +65,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
       /flash/,
     ],
     hideModel: NOT_TEXT,
-    tint: '#4f7cff',
-    glyph: 'sparkle',
     blurb: {
       ru: 'Бесплатный ключ за минуту. Хватает на ежедневный просмотр.',
       en: 'A free key in a minute. Enough for daily watching.',
@@ -99,8 +93,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
       /:free$/,
     ],
     hideModel: NOT_TEXT,
-    tint: '#6467f2',
-    glyph: 'OR',
     blurb: {
       ru: 'Сотни моделей одним ключом, есть бесплатные. Вход в один клик.',
       en: 'Hundreds of models with one key, some free. One-click sign-in.',
@@ -119,8 +111,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'free',
     preferredModels: ['llama-3.3-70b-versatile', /^openai\/gpt-oss-\d+b$/, /llama/],
     hideModel: NOT_TEXT,
-    tint: '#f55036',
-    glyph: 'G',
     blurb: {
       ru: 'Бесплатный тариф и очень быстрые ответы на открытых моделях.',
       en: 'Free tier and very fast answers from open models.',
@@ -139,8 +129,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'paid',
     preferredModels: [/^gpt-[\d.]+-mini$/, /^gpt-[\d.]+$/, /^gpt-/],
     hideModel: new RegExp(`${NOT_TEXT.source}|search|computer|codex|instruct|^o\\d|davinci|babbage`, 'i'),
-    tint: '#10a37f',
-    glyph: 'AI',
     blurb: { ru: 'Модели GPT. Оплата по использованию.', en: 'GPT models. Pay as you go.' },
   },
   {
@@ -155,8 +143,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     keyPlaceholder: 'sk-ant-…',
     badge: 'paid',
     preferredModels: [/^claude-haiku-[\d-]+$/, /haiku/, /sonnet/],
-    tint: '#d97757',
-    glyph: 'A',
     blurb: {
       ru: 'Claude: тонко чувствует иронию и подтекст. Оплата по использованию.',
       en: 'Claude: good at irony and subtext. Pay as you go.',
@@ -174,8 +160,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     keyPlaceholder: 'sk-…',
     badge: 'paid',
     preferredModels: ['deepseek-chat', /chat/],
-    tint: '#4d6bfe',
-    glyph: 'DS',
     blurb: { ru: 'Очень дешёвые запросы, хорошее качество.', en: 'Very cheap requests, good quality.' },
   },
   {
@@ -189,8 +173,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'free',
     preferredModels: ['mistral-small-latest', 'mistral-medium-latest', /latest$/],
     hideModel: new RegExp(`${NOT_TEXT.source}|ocr|codestral|pixtral|voxtral`, 'i'),
-    tint: '#fa520f',
-    glyph: 'M',
     blurb: {
       ru: 'Европейский провайдер, бесплатный тариф «Experiment».',
       en: 'European provider with a free “Experiment” plan.',
@@ -209,8 +191,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'paid',
     preferredModels: [/grok-[\d.]+-fast/, /mini/, /^grok/],
     hideModel: NOT_TEXT,
-    tint: '#111111',
-    glyph: 'X',
     blurb: { ru: 'Модели Grok. Оплата по использованию.', en: 'Grok models. Pay as you go.' },
   },
   {
@@ -224,8 +204,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'local',
     preferredModels: [/llama3|qwen|gemma|mistral/],
     hideModel: NOT_TEXT,
-    tint: '#000000',
-    glyph: 'O',
     blurb: {
       ru: 'Модели на вашем компьютере: бесплатно и без интернета.',
       en: 'Models on your own computer: free and offline.',
@@ -246,8 +224,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     badge: 'local',
     preferredModels: [/./],
     hideModel: NOT_TEXT,
-    tint: '#4338ca',
-    glyph: 'LM',
     blurb: {
       ru: 'Локальные модели с удобным приложением.',
       en: 'Local models with a friendly desktop app.',
@@ -266,8 +242,6 @@ export const PROVIDERS: readonly ProviderDef[] = [
     needsKey: false,
     badge: 'custom',
     preferredModels: [/./],
-    tint: '#6b6b6b',
-    glyph: '{}',
     blurb: {
       ru: 'Любой сервер с API /chat/completions: укажите адрес.',
       en: 'Any server with a /chat/completions API: enter its URL.',

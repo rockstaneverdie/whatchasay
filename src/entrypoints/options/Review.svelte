@@ -11,6 +11,8 @@
     type Grade,
   } from '../../core/storage/review';
   import type { PageKey } from '../../i18n/pages';
+  import Mascot from '../../ui/brand/Mascot.svelte';
+  import { reviewMood, type ReviewPhase } from '../../ui/brand/moods';
 
   interface Props {
     t: (key: PageKey, params?: Record<string, string | number>) => string;
@@ -28,6 +30,11 @@
   let loaded = $state(false);
 
   const current = $derived(queue[0] ?? null);
+  /** A short reaction to the last answer before the next card. */
+  let reaction = $state<'remembered' | 'forgot' | null>(null);
+  const phase = $derived<ReviewPhase>(
+    reaction ?? (stats.total === 0 ? 'empty' : !current ? 'done' : shown ? 'answer' : 'question'),
+  );
 
   async function refresh() {
     [queue, stats] = await Promise.all([duePhrases(100), reviewStats()]);
@@ -53,6 +60,8 @@
   async function grade(g: Grade) {
     const p = current;
     if (!p?.id) return;
+    reaction = g === 'again' ? 'forgot' : 'remembered';
+    setTimeout(() => (reaction = null), 900);
     const next = await gradePhrase(p.id, g);
     done++;
     shown = false;
@@ -103,6 +112,7 @@
 
 <section>
   <header>
+    <Mascot mood={reviewMood(phase)} size={76} sparks class="rev-mascot" />
     <h1>{t('opt.tab.review')}</h1>
     {#if loaded && stats.total > 0}
       <p class="muted">{t('rev.stats', { done, due: stats.due, total: stats.total })}</p>
@@ -160,7 +170,15 @@
 
 <style>
   header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 18px;
+    align-items: center;
     margin-bottom: 20px;
+  }
+
+  header :global(.rev-mascot) {
+    grid-row: span 2;
   }
 
   h1 {

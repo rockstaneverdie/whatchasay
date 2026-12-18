@@ -3,6 +3,7 @@
   import type { SavedPhrase } from '../../core/storage/idb';
   import { deletePhrase, listPhrases, phrasesToCsv } from '../../core/storage/phrases';
   import type { PageKey } from '../../i18n/pages';
+  import Mascot from '../../ui/brand/Mascot.svelte';
   import { download } from './download';
 
   interface Props {
@@ -58,7 +59,10 @@
   </div>
 
   {#if items.length === 0}
-    <p class="muted">{t('opt.phrases.empty')}</p>
+    <div class="empty">
+      <Mascot mood="curious" size={84} />
+      <p class="muted">{t('opt.phrases.empty')}</p>
+    </div>
   {:else}
     <ul>
       {#each filtered as p (p.id)}
@@ -83,6 +87,14 @@
 </section>
 
 <style>
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 24px 0;
+    text-align: center;
+  }
+
   .scene {
     font-size: 13px;
     font-weight: 600;

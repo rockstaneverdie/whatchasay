@@ -155,8 +155,7 @@
   }
 
   /* The words the open card explains. */
-  .w.focus,
-  .karaoke .w.focus {
+  .w.focus {
     background: var(--accent);
     color: var(--on-accent);
     -webkit-background-clip: border-box;
@@ -173,7 +172,8 @@
   }
 
   /* 7.4: words fill left to right; before start 0.45 white, after 1. */
-  .karaoke .w {
+  /* The explained word keeps plain paint: no clipped-gradient text under the accent. */
+  .karaoke .w:not(.focus) {
     color: transparent;
     background-image: linear-gradient(
       90deg,

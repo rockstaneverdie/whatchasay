@@ -1,56 +1,84 @@
 /*
- * Extension pages (welcome, options, popup, upload). "Ink & Highlighter": the brand is black and
- * white (brand/README.md); the one accent is a text-highlighter yellow, used only as a background
- * under ink — never as text colour. Red is kept for errors.
+ * Extension pages (welcome, options, popup, upload). Black-and-white brand with one accent,
+ * raspberry (#FF3D71), and Nunito: its rounded ends match the mascot's round strokes. Text on the
+ * accent is dark (white fails contrast); raspberry text uses a deeper shade on light backgrounds.
  */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
 :root {
   color-scheme: light;
-  --bg: #f4f3ef;
+  --bg: #f6f4f1;
   --surface: #ffffff;
-  --sunken: #ebe9e3;
-  --text: #0d0d0e;
-  --muted: #5f5e59;
-  --line: #dedcd5;
-  --mark: #ffe14a;
-  --on-mark: #0d0d0e;
-  --accent: var(--text);
-  --ok: #0d0d0e;
-  --err: #b3261e;
-  --err-bg: #fbe9e7;
-  --r-s: 8px;
-  --r-m: 12px;
-  --r-l: 18px;
-  --shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
-  --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font: 15px/1.5 var(--font);
+  --sunken: #eeebe6;
+  --text: #161214;
+  --muted: #6b6468;
+  --line: #e6e1dc;
+  --accent: #ff3d71;
+  --on-accent: #2b0512;
+  --accent-text: #c8174b;
+  --accent-soft: rgba(255, 61, 113, 0.13);
+  --press: rgba(22, 18, 20, 0.16);
+  --err: #c2410c;
+  --err-bg: #fdeee6;
+  --r-s: 10px;
+  --r-m: 16px;
+  --r-l: 22px;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --font: Nunito, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Kept for components written against the first palette. */
+  --mark: var(--accent);
+  --on-mark: var(--on-accent);
+  font: 500 15px/1.5 var(--font);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0c0c0d;
-    --surface: #161618;
-    --sunken: #1f1f22;
-    --text: #f4f3ef;
-    --muted: #a3a29c;
-    --line: #2c2c30;
-    --err: #ff8a80;
-    --err-bg: #3a1714;
-    --shadow: none;
+    --bg: #100d0f;
+    --surface: #1b171a;
+    --sunken: #251f23;
+    --text: #f7f2f4;
+    --muted: #aaa0a5;
+    --line: #30292d;
+    --accent-text: #ff7a9c;
+    --accent-soft: rgba(255, 61, 113, 0.2);
+    --press: rgba(0, 0, 0, 0.5);
+    --err: #ff9466;
+    --err-bg: #3a1c10;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0c0c0d;
-  --surface: #161618;
-  --sunken: #1f1f22;
-  --text: #f4f3ef;
-  --muted: #a3a29c;
-  --line: #2c2c30;
-  --err: #ff8a80;
-  --err-bg: #3a1714;
-  --shadow: none;
+  --bg: #100d0f;
+  --surface: #1b171a;
+  --sunken: #251f23;
+  --text: #f7f2f4;
+  --muted: #aaa0a5;
+  --line: #30292d;
+  --accent-text: #ff7a9c;
+  --accent-soft: rgba(255, 61, 113, 0.2);
+  --press: rgba(0, 0, 0, 0.5);
+  --err: #ff9466;
+  --err-bg: #3a1c10;
 }
 
 body {
@@ -58,22 +86,31 @@ body {
   background: var(--bg);
   color: var(--text);
   /* Chrome gives extension pages `font-size: 75%`; pin the size so both browsers match. */
-  font: 15px/1.5 var(--font);
+  font: 500 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 850;
+  letter-spacing: -0.01em;
 }
 
 a {
   color: inherit;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--accent);
   text-underline-offset: 3px;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  color: var(--accent-text);
 }
 
 ::selection {
-  background: var(--mark);
-  color: var(--on-mark);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 button,
@@ -88,11 +125,14 @@ input,
 select,
 textarea {
   box-sizing: border-box;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--line);
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 2px solid var(--line);
   border-radius: var(--r-s);
   background: var(--surface);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 input:hover,
@@ -104,34 +144,46 @@ textarea:hover {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   outline: none;
 }
 
+/* Buttons sit on a small ledge and press down into it. */
 button,
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   box-sizing: border-box;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 1.5px solid var(--line);
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 2px solid var(--line);
   border-radius: var(--r-s);
   background: var(--surface);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 750;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: 0 3px 0 var(--line);
   transition:
-    border-color 0.12s,
-    background 0.12s;
+    transform 0.12s var(--spring),
+    box-shadow 0.12s,
+    border-color 0.15s,
+    background 0.15s;
 }
 
 button:hover,
 .btn:hover {
   border-color: var(--text);
+  color: var(--text);
+}
+
+button:active,
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line);
 }
 
 button.primary,
@@ -139,25 +191,40 @@ button.primary,
   border-color: var(--text);
   background: var(--text);
   color: var(--bg);
+  box-shadow: 0 3px 0 var(--press);
 }
 
 button.primary:hover,
 .btn.primary:hover {
-  opacity: 0.86;
+  color: var(--bg);
 }
 
-/* The one highlighter button per screen: the next step. */
+/* The one accent button per screen: the next step. */
 button.mark,
 .btn.mark {
-  border-color: var(--text);
-  background: var(--mark);
-  color: var(--on-mark);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 3px 0 #b8204c;
+}
+
+button.mark:hover,
+.btn.mark:hover {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  filter: brightness(1.05);
+}
+
+button.mark:active,
+.btn.mark:active {
+  box-shadow: 0 1px 0 #b8204c;
 }
 
 button.ghost,
 .btn.ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
 }
 
 button.ghost:hover,
@@ -168,46 +235,47 @@ button.ghost:hover,
 button:disabled {
   opacity: 0.5;
   cursor: default;
+  transform: none;
 }
 
 :focus-visible {
-  outline: 2px solid var(--text);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--mark);
 }
 
 .muted {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .ok {
-  color: var(--ok);
+  color: var(--accent-text);
 }
 
 .err {
   color: var(--err);
 }
 
-/* A word marked with the highlighter. */
+/* A word marked with the accent, like the explained word on a video. */
 .hl {
-  padding: 0 0.15em;
+  padding: 0 0.2em;
   margin: 0 -0.05em;
-  background: linear-gradient(transparent 12%, var(--mark) 12%, var(--mark) 88%, transparent 88%);
-  color: var(--on-mark);
+  border-radius: 0.25em;
+  background: var(--accent);
+  color: var(--on-accent);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
 kbd {
   display: inline-block;
-  min-width: 1.4em;
-  padding: 1px 6px;
-  border: 1.5px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 6px;
+  min-width: 1.5em;
+  padding: 1px 7px;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  border-radius: 8px;
   background: var(--surface);
-  font: 600 12px/1.4 var(--font);
+  font: 800 12px/1.4 var(--font);
   text-align: center;
 }
 

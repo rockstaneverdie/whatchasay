@@ -1,26 +1,29 @@
 /*
- * Overlay tokens (TZ 7.2, restyled as "Ink & Highlighter"): dark glass by default, light theme flips
- * text and glass. The accent is a text-highlighter yellow and always sits under dark ink.
+ * Overlay tokens (TZ 7.2, restyled): dark glass by default, light theme flips text and glass. The
+ * accent is raspberry with dark text on it; the font is the bundled Nunito, registered on the page
+ * under its own name (ui/fonts.ts) because a shadow root cannot declare @font-face.
  */
 .root {
-  --bg-glass: rgba(12, 12, 14, 0.58);
-  --bg-card: rgba(22, 22, 24, 0.94);
+  --bg-glass: rgba(14, 11, 13, 0.6);
+  --bg-card: rgba(26, 22, 25, 0.95);
   --blur: 28px;
   --text: #fff;
   --text-dim: rgba(255, 255, 255, 0.45);
   --text-muted: rgba(255, 255, 255, 0.62);
   --hairline: rgba(255, 255, 255, 0.14);
   --chip-bg: rgba(255, 255, 255, 0.12);
-  --font: 'SF Pro Display', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'WhatchaSay Nunito', Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --size-active: clamp(26px, 2.2vw, 34px);
-  --weight-active: 700;
-  --weight-idle: 650;
+  --weight-active: 800;
+  --weight-idle: 700;
   --lh: 1.25;
   --gap-lines: 0.9em;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 450ms;
-  --accent: #ffe14a;
-  --on-accent: #0d0d0e;
+  --accent: #ff3d71;
+  --on-accent: #2b0512;
+  --accent-soft: rgba(255, 61, 113, 0.22);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --focus-ring: 0 0 0 2px var(--text), 0 0 0 5px var(--accent);
   /* Readability on bright video: settings.panel.textBg (glass / shadow / solid). */
   --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
@@ -29,8 +32,8 @@
 
 .root[data-theme='light'] {
   --bg-glass: rgba(246, 245, 241, 0.66);
-  --bg-card: rgba(255, 255, 255, 0.96);
-  --text: #111114;
+  --bg-card: rgba(255, 255, 255, 0.97);
+  --text: #161214;
   --text-dim: rgba(17, 17, 20, 0.42);
   --text-muted: rgba(17, 17, 20, 0.62);
   --hairline: rgba(17, 17, 20, 0.12);

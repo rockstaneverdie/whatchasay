@@ -54,7 +54,7 @@
 
 <div class="layout">
   <aside>
-    <a class="brand" href="#ai" aria-label="WhatchaSay?"><Logo class="logo" /></a>
+    <a class="brand" href="#ai" aria-label="WhatchaSay?"><Logo class="logo" live /></a>
     <nav aria-label="sections">
       {#each TABS as id (id)}
         <a href="#{id}" aria-current={tab === id ? 'page' : undefined}>{t(`opt.tab.${id}`)}</a>
@@ -93,7 +93,7 @@
 <style>
   .layout {
     display: grid;
-    grid-template-columns: 220px minmax(0, 820px);
+    grid-template-columns: 220px minmax(0, 880px);
     gap: 40px;
     justify-content: center;
     padding: 32px 24px 80px;
@@ -112,9 +112,7 @@
   }
 
   .brand :global(.logo) {
-    display: block;
-    height: 30px;
-    width: auto;
+    font-size: 26px;
   }
 
   nav {

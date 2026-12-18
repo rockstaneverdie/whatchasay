@@ -44,6 +44,14 @@ export default defineConfig({
       // Local and custom AI hosts (FR-A3), OpenSubtitles (FR-S7) and, for interception, all sites (FR-S8).
       optional_host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', 'https://*/*', '<all_urls>'],
       action: { default_title: 'WhatchaSay?' },
+      // The overlay's font (ui/fonts.ts). Chrome gives it a per-session URL, so pages cannot probe for it.
+      web_accessible_resources: [
+        {
+          resources: ['fonts/*.woff2'],
+          matches: ['<all_urls>'],
+          ...(firefox ? {} : { use_dynamic_url: true }),
+        },
+      ],
       ...(firefox
         ? {
             browser_specific_settings: {

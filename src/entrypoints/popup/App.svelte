@@ -5,7 +5,9 @@
   import { sendBg, type BgResponses, type TabRequest, type TabStatus } from '../../core/messaging/types';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
-  import Logo from '../../ui/brand/Logo.svelte';
+  import Mascot from '../../ui/brand/Mascot.svelte';
+  import { popupMood } from '../../ui/brand/moods';
+  import { WORDMARK } from '../../ui/brand/wordmark';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
@@ -21,6 +23,16 @@
 
   const t = (key: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, key, params);
   const def = $derived(provider ? getProvider(provider.active) : null);
+  // The mascot says how things stand before any text is read.
+  const mood = $derived(
+    popupMood({
+      loaded,
+      configured: provider?.configured ?? true,
+      hasVideo: !!status?.hasVideo,
+      hasTrack: !!status?.trackLabel,
+      due: stats?.due ?? 0,
+    }),
+  );
 
   async function toTab<T>(msg: TabRequest): Promise<T | null> {
     if (tabId === null) return null;
@@ -84,7 +96,12 @@
 
 <main>
   <header>
-    <Logo class="logo" label="WhatchaSay?" />
+    <span class="brand">
+      <Mascot {mood} size={48} react follow sparks label="WhatchaSay?" />
+      <svg class="word" viewBox="0 0 {WORDMARK.width} {WORDMARK.height}" aria-hidden="true"
+        ><path d={WORDMARK.d} fill="currentColor" /></svg
+      >
+    </span>
     <a
       class="icon"
       href="/options.html#ai"
@@ -218,11 +235,16 @@
     padding: 0 0 4px;
   }
 
-  header :global(.logo) {
-    display: block;
-    height: 28px;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: -4px;
+  }
+
+  .word {
+    height: 20px;
     width: auto;
-    margin-left: -3px;
   }
 
   .icon {

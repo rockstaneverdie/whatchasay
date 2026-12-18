@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { OverlayActions } from './actions';
+  import Mascot from './brand/Mascot.svelte';
   import type { OverlayState } from './state.svelte';
 
   interface Props {
@@ -13,6 +14,7 @@
 {#if ui.toast}
   {@const toast = ui.toast}
   <div class="toast glass interactive" role="status" aria-live="polite">
+    <Mascot mood="idle" size={22} class="toast-mascot" />
     <span>{toast.text}</span>
     {#if toast.action}
       <button
@@ -28,6 +30,10 @@
 {/if}
 
 <style>
+  .toast :global(.toast-mascot) {
+    flex: none;
+  }
+
   .toast {
     position: absolute;
     left: 50%;

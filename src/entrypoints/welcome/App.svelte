@@ -8,6 +8,9 @@
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
   import Logo from '../../ui/brand/Logo.svelte';
+  import Mascot from '../../ui/brand/Mascot.svelte';
+  import { checkMood, levelMood } from '../../ui/brand/moods';
+  import Wordmark from '../../ui/brand/Wordmark.svelte';
   import DemoScene from '../../ui/pages/DemoScene.svelte';
   import ProviderHub from '../../ui/pages/ProviderHub.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
@@ -84,7 +87,7 @@
 
 <div class="page">
   <header>
-    <Logo class="logo" label="WhatchaSay?" />
+    {#if step > 0}<Logo class="logo" label="WhatchaSay?" live />{:else}<span></span>{/if}
     <div class="lang" role="group" aria-label="Language">
       <button type="button" class:on={settings.uiLang === 'ru'} onclick={() => set({ uiLang: 'ru' })}
         >RU</button
@@ -97,8 +100,14 @@
 
   {#if step === 0}
     <section class="hero">
-      <h1>{t('wel.title')}</h1>
-      <p class="lead">{t('wel.lead')}</p>
+      <div class="hero-mascot">
+        <Mascot mood="hello" size={190} follow react sparks label="WhatchaSay?" />
+      </div>
+      <div>
+        <p class="brandline"><Wordmark /></p>
+        <h1>{t('wel.title')}</h1>
+        <p class="lead">{t('wel.lead')}</p>
+      </div>
     </section>
   {/if}
 
@@ -119,6 +128,7 @@
         {#if connected && status}
           {@const def = getProvider(status.active)}
           <div class="connected">
+            <Mascot mood="happy" size={64} sparks />
             <ProviderTile {def} size={40} />
             <div>
               <strong>{def.name}</strong>
@@ -134,6 +144,12 @@
                 <h2>{t('wel.gemini.title')}</h2>
                 <p class="muted">{gemini.blurb[settings.uiLang]}</p>
               </div>
+              <Mascot
+                mood={checkMood(checking ? 'checking' : check ? (check.ok ? 'ok' : 'error') : 'idle', false)}
+                size={64}
+                sparks
+                class="gmascot"
+              />
             </div>
             <ol class="how">
               <li>
@@ -187,8 +203,13 @@
       </section>
     {:else if step === 1}
       <section class="panel">
-        <h2>{t('wel.level.title')}</h2>
-        <p class="muted">{t('wel.level.lead')}</p>
+        <div class="lhead">
+          <div>
+            <h2>{t('wel.level.title')}</h2>
+            <p class="muted">{t('wel.level.lead')}</p>
+          </div>
+          <Mascot mood={levelMood(settings.level)} size={72} sparks />
+        </div>
         <div class="levels" role="radiogroup" aria-label={t('opt.level')}>
           {#each LEVELS as l (l)}
             <button
@@ -287,8 +308,7 @@
   }
 
   header :global(.logo) {
-    height: 32px;
-    width: auto;
+    font-size: 30px;
   }
 
   .lang {
@@ -310,15 +330,56 @@
   }
 
   .hero {
-    margin: 48px 0 32px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 36px;
+    align-items: center;
+    margin: 28px 0 36px;
+  }
+
+  .hero-mascot {
+    display: grid;
+    place-items: center;
+    width: 230px;
+    height: 230px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  .brandline {
+    margin: 0 0 14px;
+    font-size: clamp(38px, 5.4vw, 60px);
   }
 
   h1 {
     margin: 0;
-    font-size: clamp(30px, 4.6vw, 46px);
-    line-height: 1.08;
-    letter-spacing: -0.02em;
-    max-width: 22ch;
+    font-size: clamp(22px, 2.8vw, 30px);
+    line-height: 1.15;
+    max-width: 26ch;
+  }
+
+  .lhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .ghead :global(.gmascot) {
+    margin-left: auto;
+  }
+
+  @media (max-width: 720px) {
+    .hero {
+      grid-template-columns: 1fr;
+      justify-items: start;
+    }
+
+    .hero-mascot {
+      width: 170px;
+      height: 170px;
+    }
   }
 
   .lead {
@@ -337,6 +398,7 @@
   }
 
   .progress button {
+    box-shadow: none;
     min-height: 36px;
     padding: 4px 12px 4px 6px;
     border-color: transparent;
