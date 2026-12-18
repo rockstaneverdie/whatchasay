@@ -266,16 +266,16 @@
     gap: 3px;
   }
 
+  /* Confidence: three small bars, quiet on purpose (it is a hint, not a control). */
   .dots span {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    border: 1px solid var(--text-muted);
+    width: 4px;
+    height: 10px;
+    border-radius: 1px;
+    background: var(--hairline);
   }
 
   .dots span.on {
-    background: var(--text);
-    border-color: var(--text);
+    background: var(--text-muted);
   }
 
   .unsure {

@@ -142,6 +142,13 @@
     text-underline-offset: 0.16em;
   }
 
+  /* Selecting text is highlighting it: the same marker as the explained words. */
+  .line ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+    -webkit-text-fill-color: var(--on-accent);
+  }
+
   /* A phrase saved earlier: a thin highlighter line under it. */
   .w.saved {
     box-shadow: inset 0 -0.14em 0 var(--accent);

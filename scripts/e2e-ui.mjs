@@ -42,7 +42,11 @@ export const uiScenarios = {
 
     // "Another AI" → custom OpenAI-compatible server (the mock) → Check.
     await driver.findElement(By.css('details summary')).click();
-    await driver.findElement(By.xpath("//button[.//span[text()='OpenAI-compatible']]")).click();
+    const custom = By.xpath(
+      "//button[.//span[contains(@class,'name') and normalize-space()='OpenAI-compatible']]",
+    );
+    await driver.wait(ctx.until.elementLocated(custom), 5000, 'provider grid did not open');
+    await driver.findElement(custom).click();
     const url = await driver.findElement(By.css('.card input[placeholder^="http"]'));
     await url.clear();
     await url.sendKeys(MOCK, '\t');
@@ -95,4 +99,88 @@ export const uiScenarios = {
     await setStorage(ctx, { settings: { theme: 'auto' } });
     return { shots: 6 };
   },
+};
+
+/**
+ * Chrome Web Store screenshots, exactly 1280×800 (device metrics override), into store/screenshots/.
+ * Run: pnpm build:e2e:chrome && node scripts/e2e.mjs --chrome ui-store
+ */
+uiScenarios['ui-store-shots'] = async (ctx) => {
+  if (ctx.browser !== 'chrome') return { skipped: 'Chrome only' };
+  const { driver } = ctx;
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { setupSample, setModel, shadowFindAll, waitCard } = await import('./e2e-scenarios.mjs');
+  const dir = `${ctx.root}/store/screenshots`;
+  mkdirSync(dir, { recursive: true });
+  const metrics = (dark) =>
+    Promise.all([
+      driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+        width: 1280,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: false,
+      }),
+      driver.sendDevToolsCommand('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
+      }),
+    ]);
+  const save = async (name) => writeFileSync(`${dir}/${name}.png`, await driver.takeScreenshot(), 'base64');
+
+  // 1. A video page: subtitles beside the video, a word explained.
+  await metrics(true);
+  await setModel(ctx, 'ok');
+  await setupSample(ctx);
+  await driver.executeScript(`const v = document.querySelector('video'); v.pause(); v.currentTime = 18.5`);
+  await ctx.sleep(500);
+  const words = await shadowFindAll(ctx, '.panel .line.active .w');
+  await words[3].click();
+  await waitCard(ctx, (c) => c.status === 'done', 'card', 8000);
+  await ctx.sleep(400);
+  await save('1-explain-in-context');
+
+  // 2. Welcome: connect an AI.
+  await driver.get(`${ctx.ext}/welcome.html`);
+  await metrics(false);
+  await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru' } });
+  await driver.navigate().refresh();
+  await waitText(ctx, 'Google Gemini');
+  await save('2-welcome-connect');
+
+  // 3. Provider center.
+  await driver.get(`${ctx.ext}/options.html#ai`);
+  await waitText(ctx, 'Подключите нейросеть');
+  await ctx.sleep(400);
+  await save('3-providers');
+
+  // 5. Demo scene, dark.
+  await setStorage(ctx, { settings: { theme: 'dark' } });
+  await driver.get(`${ctx.ext}/welcome.html`);
+  await metrics(true);
+  await waitText(ctx, 'Google Gemini');
+  await driver.executeScript(`[...document.querySelectorAll('.progress button')][2].click()`);
+  await waitText(ctx, 'Кликните выделенное слово');
+  await driver.executeScript(`document.querySelector('.scene .hl').click()`);
+  await driver.wait(
+    async () =>
+      (await driver.executeScript(`return document.querySelector('.scene .card p')?.textContent ?? ''`))
+        .length > 20,
+    10000,
+  );
+  await driver.executeScript(`document.querySelector('.scene').scrollIntoView({ block: 'center' })`);
+  await ctx.sleep(300);
+  await save('5-demo-dark');
+  await driver.executeScript("document.querySelector('.scene .save').click()");
+  await ctx.sleep(500);
+
+  // 4. Review (the phrase saved from the demo).
+  await metrics(false);
+  await setStorage(ctx, { settings: { theme: 'light' } });
+  await driver.get(`${ctx.ext}/options.html#review`);
+  await ctx.sleep(800);
+  await save('4-review');
+
+
+  await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
+  await setStorage(ctx, { settings: { theme: 'auto' } });
+  return { dir };
 };

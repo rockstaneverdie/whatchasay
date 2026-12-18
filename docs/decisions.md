@@ -212,3 +212,73 @@ add-on's origin, so the library and cache start empty too.
 The API credentials come from the environment or a git-ignored `.env`. web-ext reads them from the environment, so they
 never appear on a command line or in output. WXT's source archive does not follow `.gitignore`, so `.env*`, test media,
 screenshots and reports are excluded explicitly in `wxt.config.ts`; this was checked by building with a dummy `.env`.
+
+## D-020 YouTube adapter: the one site-specific exception (2026-12-19)
+
+The owner decided that on YouTube the video's own captions should load by themselves (TZ 3.3 allowed
+adapters for legal platforms only by such a decision). Everything stays generic elsewhere; the adapter
+lives in `src/adapters/youtube/` and can be switched off in Sources.
+
+- A MAIN-world content script (`youtube-bridge.content.ts`, YouTube hosts only) is needed because the
+  player object and its network calls live in the page's world. It **observes** only: the caption list
+  the player already has (`getPlayerResponse()`) and the caption files the player itself downloads
+  (`/api/timedtext`, fetch and XHR). It never builds caption URLs or tokens; to get captions it calls
+  the player's own `setOption('captions', 'track', …)`, which is what the CC button does.
+- The content script validates every message (page scripts can forge them; they carry only public
+  caption data) and prefers manual English, then automatic English, then any manual track.
+- `json3` is parsed with real word timings from automatic captions (karaoke uses them), overlapping
+  rolling lines are cut where the next begins; `srv3` XML is a fallback.
+- YouTube's own caption layer is hidden by a CSS attribute while our panel is visible.
+- A track the user chose (file, OpenSubtitles, page track) is never replaced.
+- Risk: YouTube's internal API changes. The adapter fails quietly; all generic sources keep working.
+
+## D-021 Chrome from the same code base (2026-12-19)
+
+WXT builds both: `pnpm build` → `.output/chrome-mv3` and `.output/firefox-mv3`. The manifest is a
+function of the browser: `browser_specific_settings` and the data-collection consent are Firefox-only;
+Chrome gets `minimum_chrome_version: 116` and `match_origin_as_fallback` for opaque-origin frames.
+The background is a service worker in Chrome; no background module touches the DOM (`DOMParser` is
+used only in content scripts), streams keep the worker alive through the explain port. Closed shadow
+roots are probed with `chrome.dom.openOrClosedShadowRoot` in Chrome (Firefox: the element property).
+Chrome renders extension pages at `font-size: 75%`; `page.css` pins the size.
+
+E2E: `pnpm e2e:chrome` drives Chrome for Testing (`SE_FORCE_BROWSER_DOWNLOAD`), because branded
+Chrome ignores `--load-extension` since 137. The E2E build carries a throw-away manifest `key` so the
+extension id is fixed; store builds have no key. WebDriver can open `chrome-extension://` pages, so the
+welcome, options and popup flows are tested in Chrome only (`scripts/e2e-ui.mjs`).
+
+## D-022 Provider catalog (2026-12-19)
+
+`src/core/ai/catalog.ts` is the single list of AI providers: links (sign-up, key page, download),
+key format, badge, protocol (`gemini` / `openai` / `anthropic`) and model preferences. The manifest's
+`host_permissions` come from it (fixed hosts only; local and custom hosts stay optional, requested on
+the user's click). Adding a provider is one entry; a new wire protocol is one adapter.
+
+- Connection check = list models + one tiny real request (first token only), so key, model and
+  streaming are proven together and the latency is shown.
+- Models are auto-picked by preference rules (newest matching version wins) and can be changed.
+- A pasted key is recognised by its prefix (`AIza`, `sk-ant-`, `sk-or-`, `gsk_`, `xai-`, `sk-`).
+- OpenRouter can be connected by PKCE sign-in (`identity.launchWebAuthFlow`). Not yet tried against
+  the live service: if it rejects the extension redirect URL, the manual key path remains.
+- Settings and secrets migrate from the old `gemini` / `openai-compat` layout on read
+  (`migrateLegacySettings`, `migrateLegacySecrets`); the old OpenAI-compatible key goes to the provider
+  its format names, else to the provider the old base URL matched, else to "custom".
+- New error codes: `no-credits` (402) and `bad-model` (404 / "model not found").
+
+## D-023 "Ink & Highlighter" (2026-12-19)
+
+The brand is black and white (a face drawn with lines). The one accent is a text-highlighter yellow,
+always under dark ink, never as text colour: the product's gesture is "highlight what you did not get".
+It marks the explained words, saved phrases (a thin underline), the next step's button, the active
+provider and focus rings. Errors stay red. The old pink `#ff375f` from TZ 7.2 is gone. Pages follow the
+theme from settings (`data-theme`). Subtitles get a background setting (glass, shadow only, solid).
+No emoji in the UI; provider tiles are monograms in the provider's colour (Gemini: its star).
+
+## D-024 Spaced repetition (2026-12-19)
+
+IndexedDB version 2 adds `srs` to phrases and a `byDue` index; the upgrade makes old phrases due at
+once. Scheduling is a small SM-2 variant (`review.ts`, pure, tested): Forgot → 10 min, Hard ×1.2,
+Got it 1 d → 3 d → × ease, Easy 4 d / × ease × 1.3; ease ≥ 1.3, interval ≤ 365 d. New phrases are due
+at once so the first review can follow the episode. The toolbar badge shows the due count.
+Saved phrases keep a link to the scene: YouTube's `t=`, elsewhere `#wsay-t=<s>`, which the content
+script turns into a seek once per document.

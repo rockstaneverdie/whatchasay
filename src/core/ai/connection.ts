@@ -90,7 +90,7 @@ export async function testConnection(
   opts: { model?: string; activate?: boolean } = {},
 ): Promise<TestResult> {
   const def = getProvider(id);
-  let models: ModelInfo[] = [];
+  let models: ModelInfo[];
   try {
     models = await listModelsFor(id);
   } catch (e) {

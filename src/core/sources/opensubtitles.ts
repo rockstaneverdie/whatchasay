@@ -138,6 +138,8 @@ export class OpenSubtitlesClient {
     return {
       'Api-Key': this.auth.apiKey,
       'User-Agent': OS_USER_AGENT,
+      // Chrome forbids setting User-Agent from fetch; OpenSubtitles accepts this header instead.
+      'X-User-Agent': OS_USER_AGENT,
       Accept: 'application/json',
       ...(json ? { 'Content-Type': 'application/json' } : {}),
       ...(this.auth.token ? { Authorization: `Bearer ${this.auth.token}` } : {}),

@@ -1,46 +1,56 @@
 # WhatchaSay?
 
-Firefox extension: a karaoke-style subtitle panel over any HTML5 `<video>`, plus an AI that explains slang, idioms,
-wordplay and references **in the context of the scene**. Click a word or a line (or select a fragment) — the video
-pauses and a short card explains it; press Space to continue.
+Chrome and Firefox extension: a karaoke-style subtitle panel over any HTML5 `<video>`, plus an AI that explains slang,
+idioms, wordplay and references **in the context of the scene**. Click a word or a line (or select a fragment) — the
+video pauses and a short card explains it; press Space to continue, S to save it. Saved phrases come back for spaced
+review with a link to the scene. On YouTube the video's captions load by themselves.
+
+First run: the extension opens a welcome page — connect an AI (free Google Gemini key in a minute, or OpenRouter,
+Groq, OpenAI, Anthropic, DeepSeek, Mistral, xAI, Ollama, LM Studio, any OpenAI-compatible server), pick your level,
+try a demo scene.
 
 Spec: [docs/TZ.md](docs/TZ.md) · decisions: [docs/decisions.md](docs/decisions.md) · ideas parked:
-[docs/proposals.md](docs/proposals.md).
+[docs/proposals.md](docs/proposals.md) · privacy: [docs/privacy.md](docs/privacy.md) · Chrome Web Store listing:
+[store/chrome-web-store.md](store/chrome-web-store.md).
 
 ## Requirements
 
-- Node.js 24, pnpm 12, Firefox ≥ 140 (desktop).
+- Node.js 24, pnpm 12, Chrome ≥ 116 or Firefox ≥ 140 (desktop).
 
 ## Commands
 
-| command               | what it does                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `pnpm install`        | dependencies (+ `wxt prepare`)                                                               |
-| `pnpm dev`            | dev build with reload in Firefox                                                             |
-| `pnpm build`          | production build → `.output/firefox-mv3`                                                     |
-| `pnpm zip`            | `.output/whatchasay-<version>-firefox.zip`                                                   |
-| `pnpm sign`           | signs with Mozilla (unlisted) for a permanent install, see below                             |
-| `pnpm lint`           | ESLint + Prettier check + svelte-check                                                       |
-| `pnpm test`           | Vitest unit and component tests                                                              |
-| `pnpm web-ext:lint`   | `web-ext lint` on the production build                                                       |
-| `pnpm fixtures:media` | generates test media (`test/fixtures/media`, not in git)                                     |
-| `pnpm fixtures`       | serves `test/fixtures` on http://localhost:5555                                              |
-| `pnpm web-ext:run`    | opens Firefox with the built extension on the fixture player (run `pnpm fixtures` too)       |
-| `pnpm e2e [prefix…]`  | builds the e2e variant and runs WebDriver scenarios in real Firefox, screenshots in `.e2e/`  |
-| `pnpm e2e m4b`        | third-party player scenarios: cross-origin iframe, shadow DOM, layers, fullscreen, episodes  |
-| `pnpm e2e live`       | live checks on legal sites (Commons Sintel, Vimeo/archive.org embeds, CC-BY); needs internet |
-| `pnpm eval`           | prompt quality eval, see below                                                               |
+| command                         | what it does                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm install`                  | dependencies (+ `wxt prepare`)                                                               |
+| `pnpm dev` / `pnpm dev:firefox` | dev build with reload in Chrome / Firefox                                                    |
+| `pnpm build`                    | production builds → `.output/chrome-mv3` and `.output/firefox-mv3`                           |
+| `pnpm zip`                      | `.output/whatchasay-<version>-chrome.zip` and `-firefox.zip` (store uploads)                 |
+| `pnpm sign`                     | signs with Mozilla (unlisted) for a permanent install, see below                             |
+| `pnpm lint`                     | ESLint + Prettier check + svelte-check                                                       |
+| `pnpm test`                     | Vitest unit and component tests                                                              |
+| `pnpm web-ext:lint`             | `web-ext lint` on the production build                                                       |
+| `pnpm fixtures:media`           | generates test media (`test/fixtures/media`, not in git)                                     |
+| `pnpm fixtures`                 | serves `test/fixtures` on http://localhost:5555                                              |
+| `pnpm web-ext:run`              | opens Firefox with the built extension on the fixture player (run `pnpm fixtures` too)       |
+| `pnpm e2e [prefix…]`            | builds the e2e variant and runs WebDriver scenarios in real Firefox, screenshots in `.e2e/`  |
+| `pnpm e2e:chrome`               | the same in Chrome for Testing, plus the welcome/options/popup flows (`ui-*`)                |
+| `pnpm e2e m4b`                  | third-party player scenarios: cross-origin iframe, shadow DOM, layers, fullscreen, episodes  |
+| `pnpm e2e live`                 | live checks on legal sites (Commons Sintel, Vimeo/archive.org embeds, CC-BY); needs internet |
+| `pnpm eval`                     | prompt quality eval, see below                                                               |
 
 ## Trying it
 
-1. `pnpm install && pnpm build && pnpm fixtures:media`
-2. In one terminal `pnpm fixtures`, in another `pnpm web-ext:run`.
-3. On the fixture player drop `test/fixtures/sample.srt` (or `.vtt`) onto the video.
-4. Settings (toolbar icon → Settings, or the logo button on the video → Settings): paste a Gemini key
-   (free at aistudio.google.com → Get API key), press **Check**.
-5. Click a word in the panel. Space continues, Esc closes.
+**Chrome:** `pnpm build:chrome`, open `chrome://extensions`, turn on Developer mode, **Load unpacked** →
+`.output/chrome-mv3`. The welcome page opens by itself.
 
-Hotkeys (configurable): `Alt+L` panel, `E` explain current line, `R` replay line, `[` / `]` offset ±100 ms (Shift: ±1 s).
+**Firefox:** `pnpm build:firefox`, then `about:debugging` → This Firefox → Load Temporary Add-on → any file in
+`.output/firefox-mv3` (or `pnpm sign` for a permanent install, below).
+
+Local fixture player: `pnpm fixtures:media`, then `pnpm fixtures` and open http://localhost:5555/player.html; drop
+`test/fixtures/sample.srt` onto the video and click a word.
+
+Hotkeys (configurable): `Alt+L` panel, `E` explain current line, `S` save the open explanation, `R` replay line,
+`[` / `]` offset ±100 ms (Shift: ±1 s). Space continues, Esc closes the card.
 
 ## Permanent install (signed)
 
@@ -64,13 +74,15 @@ Each signed build needs a new `version` in `package.json`. Updates install the s
 
 ```
 src/
-  entrypoints/   background.ts, content.ts, options/, popup/, upload/
+  entrypoints/   background.ts, content.ts, youtube-bridge.content.ts, welcome/, options/, popup/, upload/
   core/
     subtitles/   decode, parse (SRT/VTT), normalize, word-timing, media-info, track
     player/      find-video, video-watcher, clock (active cue), hotkeys, page-tracks
-    ai/          types, prompt, context, sse, response-parser, queue, providers, explain-service, cache-key
-    storage/     settings, secrets, idb, library, cache, phrases
+    ai/          catalog (all providers), connection (check, model pick), providers, provider-{gemini,openai-compat,
+                 anthropic}, oauth, types, prompt, context, sse, response-parser, queue, explain-service, cache-key
+    storage/     settings, secrets, idb, library, cache, phrases, review (spaced repetition), expr
     messaging/   typed content ↔ background messages, router
+  adapters/      youtube/ (the one site-specific piece: MAIN-world bridge, json3 parser, client)
   ui/            Overlay, Panel, Line, Card, Launcher, MediaForm, Toast, CompactBar, host (shadow DOM), app
   i18n/          ru.json, en.json (overlay), pages.ts (options/popup)
 test/            unit + component tests, fixtures (all texts are invented)

@@ -205,7 +205,10 @@ export class OverlayHost {
   }
 
   getSelectionIn(): ShadowSelection | null {
-    const sel = document.getSelection();
+    // Chrome keeps a selection inside a shadow tree out of document.getSelection() (it is retargeted
+    // to the host and stringifies empty); its non-standard ShadowRoot.getSelection() sees it.
+    const own = (this.shadow as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.();
+    const sel = own && !own.isCollapsed ? own : document.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
     const text = sel.toString().trim();
     if (!text) return null;

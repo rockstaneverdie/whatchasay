@@ -342,7 +342,8 @@ export const m4bScenarios = {
     await e2eCall(ctx, 'settings', { panel: { compact: 'auto' } });
     const logs = (await e2eCall(ctx, 'logs')).result.filter((l) => l.startsWith('error'));
 
-    if (!before.blob || before.readyState !== 0) throw new Error(`fixture state: ${JSON.stringify(before)}`);
+    // preload=none: Firefox stays at HAVE_NOTHING, Chrome reads the blob's metadata; neither has data.
+    if (!before.blob || before.readyState > 1) throw new Error(`fixture state: ${JSON.stringify(before)}`);
     if (!onTop.launcher || !onTop.panel)
       throw new Error(`overlay under the player's layers: ${JSON.stringify(onTop)}`);
     if (seek.keys !== keysBefore + 1 || seek.t < 24)

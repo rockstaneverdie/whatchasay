@@ -332,15 +332,32 @@ export const scenarios = {
       `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu button')].find((b) => b.textContent.trim() === 'Настройки')`,
     );
     await item.click();
-    const opened = await driver.wait(
-      async () => (await driver.getAllWindowHandles()).find((h) => !handles.includes(h)),
-      5000,
-      'options tab did not open',
-    );
     const main = await driver.getWindowHandle();
-    await driver.switchTo().window(opened);
-    await driver.close();
-    await driver.switchTo().window(main);
+    if (ctx.browser === 'chrome') {
+      // ChromeDriver does not list tabs an extension creates; ask chrome.tabs from an extension page.
+      await ctx.sleep(800);
+      await driver.switchTo().newWindow('tab');
+      await driver.get(`${ctx.ext}/upload.html`);
+      const urls = await driver.executeAsyncScript(
+        'const d = arguments[0]; chrome.tabs.query({}).then((t) => d(t.map((x) => x.url)))',
+      );
+      await driver.executeAsyncScript(
+        'const d = arguments[0]; chrome.tabs.query({}).then((t) => Promise.all(t.filter((x) => x.url.includes("/options.html")).map((x) => chrome.tabs.remove(x.id)))).then(() => d(true))',
+      );
+      await driver.close();
+      await driver.switchTo().window(main);
+      if (!urls.some((u) => u.endsWith('/options.html#ai')))
+        throw new Error(`options tab did not open: ${urls}`);
+    } else {
+      const opened = await driver.wait(
+        async () => (await driver.getAllWindowHandles()).find((h) => !handles.includes(h)),
+        5000,
+        'options tab did not open',
+      );
+      await driver.switchTo().window(opened);
+      await driver.close();
+      await driver.switchTo().window(main);
+    }
     return {
       statusBefore: before.result,
       models: models.result.models.map((m) => m.id),
@@ -702,7 +719,9 @@ export const scenarios = {
     if (p.active[0] !== 4) throw new Error(`active ${p.active} after sync`);
     if (form[3] !== '2020') throw new Error(`media info not filled: ${form}`);
     if (
-      stats.lastHeaders['user-agent'] !== 'WhatchaSay v0.1.0' ||
+      // Firefox sends our User-Agent; Chrome cannot set it, so X-User-Agent carries it.
+      (stats.lastHeaders['user-agent'] !== 'WhatchaSay v0.1.0' &&
+        stats.lastHeaders['x-user-agent'] !== 'WhatchaSay v0.1.0') ||
       stats.lastHeaders['api-key'] !== 'e2e-key'
     ) {
       throw new Error(`headers: ${JSON.stringify(stats.lastHeaders)}`);
@@ -917,4 +936,5 @@ export {
   dropFixture,
   e2eCall,
   setModel,
+  setupSample,
 };

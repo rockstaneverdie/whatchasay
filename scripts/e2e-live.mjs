@@ -321,3 +321,56 @@ async function liveEmbed(ctx, which) {
   out.parentScrollY = scrollY;
   return out;
 }
+
+/**
+ * YouTube adapter (D-020) on Blender's own upload of Sintel (CC-BY). Checks that the video's
+ * captions load by themselves, YouTube's caption layer hides, and a word click explains (mock AI).
+ */
+export const YT_SINTEL = 'https://www.youtube.com/watch?v=eRsGyueVLvQ';
+
+liveScenarios['live-youtube-captions'] = async (ctx) => {
+  const { driver } = ctx;
+  await driver.get(YT_SINTEL);
+  const out = {};
+  // A consent or sign-in wall is the user's to accept; the test stops there instead of clicking it.
+  await ctx.sleep(4000);
+  out.url = (await driver.getCurrentUrl()).slice(0, 60);
+  if (!out.url.includes('youtube.com/watch')) {
+    await ctx.shot('live-youtube-blocked');
+    throw new Error(`YouTube did not open the video page: ${out.url}`);
+  }
+  await hook(ctx, 'settings', {
+    provider: 'custom',
+    baseUrls: { custom: 'http://localhost:5556/v1' },
+    models: { custom: 'ok' },
+    sources: { youtubeAuto: true },
+  });
+  await driver.executeScript(
+    `const v = document.querySelector('video'); if (v) { v.muted = true; v.play(); }`,
+  );
+  await waitFor(
+    async () =>
+      driver.executeScript(
+        `const h = document.querySelector('${HOST}'); return !!h && !!h.shadowRoot && h.shadowRoot.querySelectorAll('.line').length > 5`,
+      ),
+    30000,
+    'YouTube captions did not reach the panel',
+  );
+  out.lines = await driver.executeScript(
+    `return document.querySelector('${HOST}').shadowRoot.querySelectorAll('.line').length`,
+  );
+  out.nativeHidden = await driver.executeScript(
+    `const c = document.querySelector('.ytp-caption-window-container'); return !c || getComputedStyle(c).display === 'none'`,
+  );
+  await ctx.sleep(1500);
+  await ctx.shot('live-youtube-panel');
+  // Click a word of the active line.
+  await driver.executeScript(
+    `const r = document.querySelector('${HOST}').shadowRoot; (r.querySelector('.line.active .w') || r.querySelector('.line .w')).click();`,
+  );
+  await waitCard(ctx);
+  await ctx.sleep(1200);
+  await ctx.shot('live-youtube-card');
+  out.paused = await driver.executeScript(`return document.querySelector('video').paused`);
+  return out;
+};

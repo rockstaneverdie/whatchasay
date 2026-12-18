@@ -17,7 +17,12 @@ import { GeminiProvider } from '../src/core/ai/provider-gemini';
 import { OpenAICompatProvider } from '../src/core/ai/provider-openai-compat';
 import { ResponseParser } from '../src/core/ai/response-parser';
 import type { ExplainRequest, Provider } from '../src/core/ai/types';
-import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS, type Level, type OutLang } from '../src/core/storage/settings';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_SETTINGS,
+  type Level,
+  type OutLang,
+} from '../src/core/storage/settings';
 import type { Cue, MediaInfo, Track } from '../src/core/subtitles/types';
 
 interface EvalCase {

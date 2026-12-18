@@ -1,23 +1,22 @@
-# Proposals (out of scope for now)
+# Proposals (not built yet)
 
-Ideas noticed while implementing M0–M3. Not built — the TZ wins until the owner decides otherwise.
+Ideas noticed while building. Ranked by benefit to a learner; the owner decides.
 
-1. **Explicit Gemini context caching.** Implicit caching already benefits from the stable prefix (FR-C1). For long
-   episodes, creating a `cachedContents` entry per episode would make repeat requests cheaper and faster. Needs a
-   lifetime policy and costs a request; measure first.
-2. **Keyboard navigation of lines.** Today keyboard users explain the current line with `E`. Arrow keys to move a
-   focus ring through lines and Enter to explain would complete NFR-7.
-3. **Measure first-token latency per model.** NFR-2 asks for p50 ≤ 1.5 s on Gemini Flash. A small script that runs
-   ten requests per model (`gemini-3.8-flash` with low thinking vs `gemini-3.5-flash-lite`) would settle the default
-   model (D-007).
-4. **Card position preference.** When there is no room above the phrase the card flips below and can cover the next
-   lines. An option "card at the top of the video" could suit small players.
-5. **Auto-pick the language of page tracks.** When a page has several `<track>`s, prefer the one whose language
-   matches the video's original language (needs a heuristic; keep the manual choice).
-6. **Hide the player's own captions while ours are shown.** On Commons the site keeps rendering its English
-   captions under our panel/compact line, so the text appears twice. An opt-in "hide page captions while WhatchaSay?
-   shows subtitles" (switching the page track to `hidden` and restoring it) would fix that; it changes the site's
-   player state, so it should be the user's choice.
-7. **Revisit the compact threshold.** Typical embedded players are ~900 px wide, where a 34 % panel is just under
-   320 px, so 7.7 picks compact mode. The side panel still read fine at 305 px in the live test; a 280 px threshold or
-   a per-site memory of the user's choice may suit better. Needs the owner's call (it changes 7.7).
+| #   | Idea                                                               | Benefit | Effort | Notes                                                                                               |
+| --- | ------------------------------------------------------------------ | ------- | ------ | --------------------------------------------------------------------------------------------------- |
+| 1   | **Direct Anki export (AnkiConnect)**                               | high    | low    | CSV exists; one button "Send to Anki" with a deck picker, cards with the scene link.                |
+| 2   | **Review inside the video page**                                   | high    | medium | At the end of an episode: "5 phrases from this episode — review now?" in the panel.                 |
+| 3   | **Dual subtitles**                                                 | high    | medium | A dim translated line under the active one (from the AI, cached per track); toggle per show.        |
+| 4   | **Chrome built-in AI (Gemini Nano, Prompt API) as a no-key start** | medium  | medium | Works offline on capable PCs; weaker on jokes and references, so a "try now" option, not a default. |
+| 5   | **Learning stats**                                                 | medium  | low    | Days in a row, phrases saved and reviewed per week, shown on the review tab.                        |
+| 6   | **ASR from the playing audio (M5)**                                | high    | high   | For videos without any captions; spike on `captureStream` first (TZ 4.8).                           |
+| 7   | **Hide the site's own captions everywhere**                        | medium  | low    | Done for YouTube; generic version switches page `<track>`s to hidden while ours show (opt-in).      |
+| 8   | **Keyboard navigation of lines**                                   | medium  | low    | Arrow keys move a focus ring through lines, Enter explains (NFR-7).                                 |
+| 9   | **Card position "top of the video"**                               | low     | low    | For small players where the card covers the next lines.                                             |
+| 10  | **Explicit Gemini context caching**                                | medium  | medium | Cheaper, faster repeat requests per episode; measure first.                                         |
+| 11  | **Measure first-token latency per model**                          | medium  | low    | The connection check already measures one request; a 10-request script would settle defaults.       |
+| 12  | **Per-site memory of compact vs side panel**                       | low     | low    | 7.7 threshold; remember the user's choice per site.                                                 |
+| 13  | **Shared explanation cache / backend (M6)**                        | medium  | high   | Only if the project stops being BYOK-only.                                                          |
+
+Done since the last list: keyboard save (`S`), saved phrases marked in subtitles, scene links, spaced
+repetition with a toolbar badge, YouTube captions, provider catalog with one-click OpenRouter.

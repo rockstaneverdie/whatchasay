@@ -17,7 +17,7 @@ export type BgRequest =
   | { type: 'phrases/exprs' }
   | { type: 'review/stats' }
   | { type: 'feedback'; cacheKey: string; value: 'up' | 'down' }
-  | { type: 'open-options'; section?: 'settings' | 'phrases' }
+  | { type: 'open-options'; section?: 'settings' | 'phrases' | 'review' }
   | { type: 'provider/status' }
   | { type: 'provider/models'; id?: string }
   | { type: 'provider/test'; id: string; model?: string; activate?: boolean }

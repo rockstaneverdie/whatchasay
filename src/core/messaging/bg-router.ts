@@ -79,8 +79,11 @@ export const handlers: Handlers = {
     if (m.value === 'down') await cache.markBad(m.cacheKey);
     return null;
   },
-  'open-options': async () => {
-    await browser.runtime.openOptionsPage();
+  // A tab on the right section; runtime.openOptionsPage() ignores sections and, in Chrome under
+  // automation, opens nothing at all.
+  'open-options': async (m) => {
+    const hash = m.section === 'phrases' ? 'phrases' : m.section === 'review' ? 'review' : 'ai';
+    await browser.tabs.create({ url: browser.runtime.getURL(`/options.html#${hash}`) });
     return null;
   },
   'provider/status': () => connectionStatus(),

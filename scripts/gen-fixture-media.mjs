@@ -54,7 +54,8 @@ writeWav(join(out, 'tone.wav'), 60, 8000, (t) => {
 });
 
 const LONG_SECONDS = 25 * 60;
-writeWav(join(out, 'long.wav'), LONG_SECONDS, 2000, (t) => (t % 1 < 0.02 ? 0.2 : 0));
+// 8 kHz: Chrome refuses to decode WAV below 3 kHz (Firefox plays 2 kHz).
+writeWav(join(out, 'long.wav'), LONG_SECONDS, 8000, (t) => (t % 1 < 0.02 ? 0.2 : 0));
 
 const subjects = [
   'The kettle',
