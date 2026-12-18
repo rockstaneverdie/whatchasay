@@ -51,8 +51,9 @@ function hookFetch() {
       const url = urlOf(input);
       if (TIMEDTEXT.test(url)) {
         void p
-          .then((r) => (r.ok ? r.clone().text() : ''))
-          .then((body) => body && post({ kind: 'timedtext', url, body }))
+          .then((r) => (r.ok ? r.clone().text() : null))
+          // An empty body is reported too: the content script tells the user instead of waiting.
+          .then((body) => body !== null && post({ kind: 'timedtext', url, body }))
           .catch(() => {});
       }
     } catch {
@@ -73,13 +74,11 @@ function hookXhr() {
         this.addEventListener('load', () => {
           try {
             if (this.status < 200 || this.status >= 300) return;
-            const body =
-              this.responseType === '' || this.responseType === 'text'
-                ? this.responseText
-                : this.responseType === 'json'
-                  ? JSON.stringify(this.response)
-                  : '';
-            if (body) post({ kind: 'timedtext', url: urls.get(this) ?? url, body });
+            const rt = this.responseType;
+            // Binary responses are not caption formats we read; never report them as empty.
+            if (rt !== '' && rt !== 'text' && rt !== 'json') return;
+            const body = rt === 'json' ? JSON.stringify(this.response ?? '') : this.responseText;
+            post({ kind: 'timedtext', url: urls.get(this) ?? url, body });
           } catch {
             // Ignore.
           }

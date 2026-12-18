@@ -231,6 +231,14 @@ lives in `src/adapters/youtube/` and can be switched off in Sources.
 - YouTube's own caption layer is hidden by a CSS attribute while our panel is visible.
 - A track the user chose (file, OpenSubtitles, page track) is never replaced.
 - Risk: YouTube's internal API changes. The adapter fails quietly; all generic sources keep working.
+- Live check (`pnpm e2e:chrome live-youtube`, Sintel on Blender's channel, 2026-12-19): the overlay
+  mounts on the real player, the bridge reports 30 caption tracks, `setOption` makes the player request
+  `/api/timedtext?…&lang=en&fmt=json3&pot=…`. Under WebDriver (`navigator.webdriver`) YouTube answers that
+  request with HTTP 200 and an **empty body**, so caption _content_ cannot be checked automatically. The
+  extension does not hide automation from the site (that would be evading bot detection); instead an
+  empty answer is reported to the user ("YouTube returned no captions…") and the live test accepts
+  either outcome. Loading real captions must be checked by hand in a normal browser profile. The
+  content-script side is covered by `test/unit/youtube-client.test.ts` and `youtube.test.ts`.
 
 ## D-021 Chrome from the same code base (2026-12-19)
 
@@ -241,6 +249,13 @@ The background is a service worker in Chrome; no background module touches the D
 used only in content scripts), streams keep the worker alive through the explain port. Closed shadow
 roots are probed with `chrome.dom.openOrClosedShadowRoot` in Chrome (Firefox: the element property).
 Chrome renders extension pages at `font-size: 75%`; `page.css` pins the size.
+
+Found by the Chrome E2E run and fixed: Chrome keeps a selection inside the overlay's shadow root out of
+`document.getSelection()`, so explaining a selected fragment never fired; `ShadowRoot.getSelection()` is
+read first now. `runtime.openOptionsPage()` ignored the section and, under automation, opened nothing;
+the background opens `options.html#<section>` with `tabs.create`. Chrome forbids setting `User-Agent` on
+`fetch`, so OpenSubtitles also gets `X-User-Agent` (not yet checked against the live API, like the rest
+of D-013). Fixture WAV files are 8 kHz: Chrome refuses WAV below 3 kHz.
 
 E2E: `pnpm e2e:chrome` drives Chrome for Testing (`SE_FORCE_BROWSER_DOWNLOAD`), because branded
 Chrome ignores `--load-extension` since 137. The E2E build carries a throw-away manifest `key` so the

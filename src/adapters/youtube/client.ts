@@ -82,6 +82,12 @@ export class YouTubeAdapter {
     const asr = pick.kind === 'asr';
     const key = `${meta.videoId}|${pick.lang}|${asr}`;
     const body = this.bodies.get(key);
+    if (body === '') {
+      // YouTube answered with nothing (it does so for some sessions); say so once and step aside.
+      this.loadedFor = meta.videoId;
+      this.app.toast(this.app.state.t('toast.youtubeEmpty'), undefined, 6000);
+      return;
+    }
     if (body) {
       this.loadedFor = meta.videoId;
       void this.load(meta, pick, body).catch((err) => {
@@ -104,6 +110,7 @@ export class YouTubeAdapter {
     const track = await buildTrack(raw, { label, source: 'youtube', lang: pick.lang });
     if (this.meta?.videoId !== meta.videoId) return;
     await this.app.loadTrack(track, { title: meta.title || undefined });
+    this.syncHide();
     this.app.toast(this.app.state.t('toast.youtube', { n: track.cues.length }), undefined, 3500);
   }
 

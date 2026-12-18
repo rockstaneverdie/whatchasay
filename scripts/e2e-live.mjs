@@ -348,14 +348,23 @@ liveScenarios['live-youtube-captions'] = async (ctx) => {
   await driver.executeScript(
     `const v = document.querySelector('video'); if (v) { v.muted = true; v.play(); }`,
   );
-  await waitFor(
+  // Under WebDriver YouTube answers caption requests with an empty body (D-020), so either the panel
+  // fills or the adapter says that YouTube returned nothing. Both prove the bridge → adapter path.
+  out.outcome = await driver.wait(
     async () =>
       driver.executeScript(
-        `const h = document.querySelector('${HOST}'); return !!h && !!h.shadowRoot && h.shadowRoot.querySelectorAll('.line').length > 5`,
+        `const r = document.querySelector('${HOST}')?.shadowRoot;
+        if (!r) return null;
+        if (r.querySelectorAll('.line').length > 5) return 'loaded';
+        return /YouTube (не отдал|returned no)/.test(r.textContent) ? 'empty-answer' : null;`,
       ),
     30000,
-    'YouTube captions did not reach the panel',
+    'neither captions nor the empty-answer notice appeared',
   );
+  if (out.outcome === 'empty-answer') {
+    await ctx.shot('live-youtube-empty-answer');
+    return out;
+  }
   out.lines = await driver.executeScript(
     `return document.querySelector('${HOST}').shadowRoot.querySelectorAll('.line').length`,
   );
@@ -368,7 +377,7 @@ liveScenarios['live-youtube-captions'] = async (ctx) => {
   await driver.executeScript(
     `const r = document.querySelector('${HOST}').shadowRoot; (r.querySelector('.line.active .w') || r.querySelector('.line .w')).click();`,
   );
-  await waitCard(ctx);
+  await waitCard(ctx, (c) => c.status === 'done', 'YouTube card', 10000);
   await ctx.sleep(1200);
   await ctx.shot('live-youtube-card');
   out.paused = await driver.executeScript(`return document.querySelector('video').paused`);

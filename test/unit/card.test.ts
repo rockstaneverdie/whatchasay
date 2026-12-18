@@ -92,12 +92,16 @@ describe('Card', () => {
 
   it('wires the action buttons', async () => {
     const { container, a } = setup({ status: 'done', text: 'x', type: 'slang', confidence: 'high' });
-    await fireEvent.click(
-      container.querySelector('[aria-label="Подробнее"]') ?? container.querySelector('.actions .btn')!,
+    const more = [...container.querySelectorAll('.actions .btn')].find(
+      (b) => b.textContent?.trim() === 'Подробнее',
     );
+    await fireEvent.click(more!);
     expect(a.explainMore).toHaveBeenCalled();
     await fireEvent.click(container.querySelector('[aria-label="Сохранить"]')!);
     expect(a.saveCard).toHaveBeenCalled();
+    // Rating sits behind "more actions".
+    expect(container.querySelector('[aria-label="Неудачно"]')).toBeNull();
+    await fireEvent.click(container.querySelector('[aria-label="Ещё действия"]')!);
     await fireEvent.click(container.querySelector('[aria-label="Неудачно"]')!);
     expect(a.rateCard).toHaveBeenCalledWith('down');
     await fireEvent.click(container.querySelector('[aria-label="Закрыть"]')!);

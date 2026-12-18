@@ -5,8 +5,29 @@
 //   badkey – 401
 //   empty  – only meta lines, no explanation text
 //   inject – checks that the system prompt marks the transcript as data
+//   scene  – answers about the selected words of the invented scenes (store screenshots, demo)
 // GET /v1/models lists them. GET /stats returns request counters.
 import { createServer } from 'node:http';
+
+/** Invented explanations for the invented lines of sample.srt and the welcome demo. */
+const SCENE_ANSWERS = [
+  [
+    /SELECTED: "[^"]*(throwing|towel)/i,
+    'Тео говорит, что **не сдаётся** (throw in the towel — «выбросить полотенце», как боксёр, который прекращает бой). Он ещё надеется починить печь.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: throwing in the towel\n',
+  ],
+  [
+    /SELECTED: "Break a leg/i,
+    'Пожелание удачи перед выступлением: **ни пуха ни пера**. Буквально «сломай ногу» — у актёров желать удачи прямо считается плохой приметой.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: Break a leg\n',
+  ],
+  [
+    /SELECTED: "a total wreck/i,
+    'Лео признаётся, что **совсем расклеился** от волнения: wreck — «обломки после аварии», о человеке — «развалина», комок нервов.\n@@TYPE: slang\n@@CONFIDENCE: high\n@@EXPR: a total wreck\n',
+  ],
+  [
+    /SELECTED: "in the bag/i,
+    'Майя подбадривает: **дело в шляпе**, успех гарантирован. In the bag — как добыча, которая уже в сумке охотника.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: in the bag\n',
+  ],
+];
 
 export function startMockAi(port = 5556) {
   const stats = { requests: 0, aborted: 0, completed: 0, lastBody: null };
@@ -55,20 +76,24 @@ export function startMockAi(port = 5556) {
       const chunk = (text) =>
         res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
 
+      const user = body.messages?.at(-1)?.content ?? '';
+      const scene = SCENE_ANSWERS.find(([re]) => re.test(user));
       const answer =
-        model === 'empty'
-          ? ['@@TYPE: other\n@@CONFIDENCE: low\n']
-          : [
-              'Здесь ',
-              '**back to ',
-              'square one** ',
-              '— «вернулись к началу»: ',
-              'план не сработал, ',
-              'и всё придётся начинать заново. ',
-              'Майя говорит это с иронией.',
-              '\n@@TY',
-              'PE: idiom\n@@CONFIDENCE: high\n@@EXPR: back to square one\n',
-            ];
+        model === 'scene' && scene
+          ? scene[1].match(/.{1,24}(\s|$)|\S+/gs)
+          : model === 'empty'
+            ? ['@@TYPE: other\n@@CONFIDENCE: low\n']
+            : [
+                'Здесь ',
+                '**back to ',
+                'square one** ',
+                '— «вернулись к началу»: ',
+                'план не сработал, ',
+                'и всё придётся начинать заново. ',
+                'Майя говорит это с иронией.',
+                '\n@@TY',
+                'PE: idiom\n@@CONFIDENCE: high\n@@EXPR: back to square one\n',
+              ];
       let i = 0;
       const start = model === 'slow' ? 30_000 : 120;
       const tick = () => {

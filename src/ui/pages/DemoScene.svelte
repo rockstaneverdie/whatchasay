@@ -151,7 +151,7 @@
           {/if}
           {#if result}
             <button type="button" class="save" class:done={saved} disabled={saved} onclick={save}
-              >{saved ? '✓' : '★'} {translate(settings.uiLang, 'card.save')}</button
+              >{saved ? '✓' : '★'} {translate(settings.uiLang, 'card.toPhrasebook')}</button
             >
           {/if}
         </div>

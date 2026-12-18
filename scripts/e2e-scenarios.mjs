@@ -669,8 +669,11 @@ export const scenarios = {
     await waitCard(ctx, (c) => c.status === 'done', 'card', 8000);
     await (await shadowFind(ctx, '.card [aria-label="Сохранить"]')).click();
     const saved = await waitFor(ctx, (q) => q.toast && q.toast.includes('Фраза сохранена'), 'saved toast');
+    await (await shadowFind(ctx, '.card [aria-label="Ещё действия"]')).click();
     await (await shadowFind(ctx, '.card [aria-label="Полезно"]')).click();
-    const more = await shadowFind(ctx, '.card .actions .btn');
+    const more = await ctx.driver.executeScript(
+      "return [...document.querySelector('subtext-overlay').shadowRoot.querySelectorAll('.card .actions .btn')].find((b) => b.textContent.trim() === 'Подробнее')",
+    );
     await more.click();
     await waitCard(ctx, (c) => c.status === 'done' && !c.text.includes('Подробнее'), 'detailed card', 8000);
     const body = (await httpJson('http://localhost:5556/stats')).lastBody.messages[1].content;

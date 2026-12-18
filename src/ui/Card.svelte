@@ -17,6 +17,7 @@
   let { ui, card, actions, root }: Props = $props();
 
   let el: HTMLDivElement | undefined = $state();
+  let moreOpen = $state(false);
 
   const segments = $derived(splitBold(card.text.trim()));
   const busy = $derived(card.status === 'loading' || card.status === 'streaming');
@@ -69,6 +70,23 @@
     return known === key ? ui.t('error.unknown') : known;
   }
 </script>
+
+{#snippet thumb(down: boolean)}
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    aria-hidden="true"
+    style:transform={down ? 'rotate(180deg)' : undefined}
+    ><path
+      d="M7 11v9H4v-9h3zm2 9h8.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14V6a2 2 0 0 0-2-2l-3 7v9z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linejoin="round"
+    /></svg
+  >
+{/snippet}
 
 <div
   bind:this={el}
@@ -134,6 +152,15 @@
 
   {#if card.status === 'done'}
     <div class="actions">
+      <button
+        type="button"
+        class="btn save"
+        class:active={card.saved}
+        title="{ui.t('card.save')} ({formatHotkey(ui.settings.hotkeys.save)})"
+        aria-label={ui.t('card.save')}
+        aria-pressed={!!card.saved}
+        onclick={actions.saveCard}>{card.saved ? '✓' : '★'} {ui.t('card.toPhrasebook')}</button
+      >
       {#if card.mode === 'short'}
         <button type="button" class="btn" onclick={actions.explainMore}>{ui.t('card.more')}</button>
       {/if}
@@ -147,67 +174,42 @@
           actions.repeatCue(i);
         }}>↻</button
       >
-      <button
-        type="button"
-        class="btn icon"
-        class:active={card.saved}
-        title="{ui.t('card.save')} ({formatHotkey(ui.settings.hotkeys.save)})"
-        aria-label={ui.t('card.save')}
-        aria-pressed={!!card.saved}
-        onclick={actions.saveCard}>★</button
-      >
-      <button
-        type="button"
-        class="btn icon"
-        title={ui.t('card.copy')}
-        aria-label={ui.t('card.copy')}
-        onclick={actions.copyCard}>⧉</button
-      >
       <span class="spacer"></span>
       <button
         type="button"
         class="btn icon"
-        class:active={card.feedback === 'up'}
-        aria-pressed={card.feedback === 'up'}
-        title={ui.t('card.like')}
-        aria-label={ui.t('card.like')}
-        onclick={() => actions.rateCard('up')}
-        ><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
-          ><path
-            d="M7 11v9H4v-9h3zm2 9h8.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14V6a2 2 0 0 0-2-2l-3 7v9z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linejoin="round"
-          /></svg
-        ></button
-      >
-      <button
-        type="button"
-        class="btn icon"
-        class:active={card.feedback === 'down'}
-        aria-pressed={card.feedback === 'down'}
-        title={ui.t('card.dislike')}
-        aria-label={ui.t('card.dislike')}
-        onclick={() => actions.rateCard('down')}
-        ><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="transform: rotate(180deg)"
-          ><path
-            d="M7 11v9H4v-9h3zm2 9h8.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14V6a2 2 0 0 0-2-2l-3 7v9z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linejoin="round"
-          /></svg
-        ></button
-      >
-      <button
-        type="button"
-        class="btn icon"
-        title={ui.t('card.refresh')}
-        aria-label={ui.t('card.refresh')}
-        onclick={actions.refreshCard}>⟳</button
+        aria-label={ui.t('card.moreActions')}
+        aria-expanded={moreOpen}
+        title={ui.t('card.moreActions')}
+        onclick={() => (moreOpen = !moreOpen)}>⋯</button
       >
     </div>
+    {#if moreOpen}
+      <!-- Copy, refresh and rating are rare: one click away instead of always in view. -->
+      <div class="actions secondary">
+        <button type="button" class="btn" onclick={actions.copyCard}>⧉ {ui.t('card.copy')}</button>
+        <button type="button" class="btn" onclick={actions.refreshCard}>⟳ {ui.t('card.refresh')}</button>
+        <span class="spacer"></span>
+        <button
+          type="button"
+          class="btn icon"
+          class:active={card.feedback === 'up'}
+          aria-pressed={card.feedback === 'up'}
+          title={ui.t('card.like')}
+          aria-label={ui.t('card.like')}
+          onclick={() => actions.rateCard('up')}>{@render thumb(false)}</button
+        >
+        <button
+          type="button"
+          class="btn icon"
+          class:active={card.feedback === 'down'}
+          aria-pressed={card.feedback === 'down'}
+          title={ui.t('card.dislike')}
+          aria-label={ui.t('card.dislike')}
+          onclick={() => actions.rateCard('down')}>{@render thumb(true)}</button
+        >
+      </div>
+    {/if}
   {/if}
   <div class="hint">{ui.t('card.hint')}</div>
 </div>
@@ -392,6 +394,15 @@
   .btn:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  .actions.secondary {
+    margin-top: 6px;
+  }
+
+  .btn.save {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .btn.icon {

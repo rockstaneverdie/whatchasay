@@ -2,9 +2,19 @@
 // moz-extension:// pages (D-008), so these run only with `pnpm e2e:chrome`. The AI is the local mock.
 const MOCK = 'http://localhost:5556/v1';
 
+/** Sets storage keys; `settings` is merged one level deep, like saveSettings does. */
 async function setStorage(ctx, values) {
   await ctx.driver.executeAsyncScript(
-    `const [v, done] = arguments; chrome.storage.local.set(v).then(() => done(true));`,
+    `let [v, done] = arguments;
+    chrome.storage.local.get('settings').then(({ settings = {} }) => {
+      if (v.settings) {
+        const merged = { ...settings };
+        for (const [k, x] of Object.entries(v.settings))
+          merged[k] = x && typeof x === 'object' && !Array.isArray(x) ? { ...(settings[k] || {}), ...x } : x;
+        v = { ...v, settings: merged };
+      }
+      return chrome.storage.local.set(v);
+    }).then(() => done(true));`,
     values,
   );
 }
@@ -73,7 +83,7 @@ export const uiScenarios = {
       10000,
       'no explanation in the demo card',
     );
-    await waitText(ctx, 'Сохранить');
+    await waitText(ctx, 'В словарь');
     await ctx.shot('welcome-3-demo');
     const stored = await driver.executeAsyncScript(
       `const [done] = arguments; chrome.storage.local.get('settings').then((r) => done(r.settings));`,
@@ -128,12 +138,21 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
 
   // 1. A video page: subtitles beside the video, a word explained.
   await metrics(true);
-  await setModel(ctx, 'ok');
+  await setModel(ctx, 'scene');
   await setupSample(ctx);
-  await driver.executeScript(`const v = document.querySelector('video'); v.pause(); v.currentTime = 18.5`);
-  await ctx.sleep(500);
+  // The fixture's own test controls stay out of the picture; the player fills the frame.
+  await driver.executeScript(`
+    document.querySelector('.links').style.display = 'none';
+    document.getElementById('log').style.display = 'none';
+    document.getElementById('clock').style.display = 'none';
+    document.body.style.margin = '0';
+    document.documentElement.style.overflow = 'hidden';
+    Object.assign(document.getElementById('player').style, { position: 'fixed', inset: '0', width: '1280px', height: '800px', borderRadius: '0', margin: '0' });
+    const v = document.querySelector('video'); v.pause(); v.currentTime = 18.5;
+  `);
+  await ctx.sleep(900);
   const words = await shadowFindAll(ctx, '.panel .line.active .w');
-  await words[3].click();
+  await driver.actions().move({ origin: words[3] }).click().perform();
   await waitCard(ctx, (c) => c.status === 'done', 'card', 8000);
   await ctx.sleep(400);
   await save('1-explain-in-context');
@@ -141,7 +160,8 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   // 2. Welcome: connect an AI.
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(false);
-  await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru' } });
+  // As a new user sees it: Gemini without a key yet.
+  await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru', provider: 'gemini' } });
   await driver.navigate().refresh();
   await waitText(ctx, 'Google Gemini');
   await save('2-welcome-connect');
@@ -153,10 +173,10 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await save('3-providers');
 
   // 5. Demo scene, dark.
-  await setStorage(ctx, { settings: { theme: 'dark' } });
+  await setStorage(ctx, { settings: { theme: 'dark', provider: 'custom', models: { custom: 'scene' } } });
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(true);
-  await waitText(ctx, 'Google Gemini');
+  await waitText(ctx, 'Пробуем');
   await driver.executeScript(`[...document.querySelectorAll('.progress button')][2].click()`);
   await waitText(ctx, 'Кликните выделенное слово');
   await driver.executeScript(`document.querySelector('.scene .hl').click()`);
@@ -168,6 +188,10 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   );
   await driver.executeScript(`document.querySelector('.scene').scrollIntoView({ block: 'center' })`);
   await ctx.sleep(300);
+  await driver.wait(
+    async () => driver.executeScript("return !!document.querySelector('.scene .save')"),
+    8000,
+  );
   await save('5-demo-dark');
   await driver.executeScript("document.querySelector('.scene .save').click()");
   await ctx.sleep(500);
@@ -178,7 +202,6 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await driver.get(`${ctx.ext}/options.html#review`);
   await ctx.sleep(800);
   await save('4-review');
-
 
   await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
   await setStorage(ctx, { settings: { theme: 'auto' } });
