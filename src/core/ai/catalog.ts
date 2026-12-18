@@ -7,7 +7,7 @@
  */
 
 export type Protocol = 'gemini' | 'openai' | 'anthropic';
-export type Badge = 'free' | 'free-models' | 'local' | 'paid';
+export type Badge = 'free' | 'free-models' | 'local' | 'paid' | 'custom';
 type L10n = { ru: string; en: string };
 
 export interface ProviderDef {
@@ -264,7 +264,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: '',
     editableBaseUrl: true,
     needsKey: false,
-    badge: 'paid',
+    badge: 'custom',
     preferredModels: [/./],
     tint: '#6b6b6b',
     glyph: '{}',

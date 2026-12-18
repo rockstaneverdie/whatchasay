@@ -52,6 +52,19 @@ Local fixture player: `pnpm fixtures:media`, then `pnpm fixtures` and open http:
 Hotkeys (configurable): `Alt+L` panel, `E` explain current line, `S` save the open explanation, `R` replay line,
 `[` / `]` offset ±100 ms (Shift: ±1 s). Space continues, Esc closes the card.
 
+## Manual checks before a release
+
+What automation cannot cover (see docs/decisions.md):
+
+1. Fresh Chrome profile → load `.output/chrome-mv3` → the welcome page opens.
+2. **Открыть Google AI Studio** → create a key → paste it: “Подключено · gemini-… · ответ за … с”.
+3. Open a YouTube video with English captions in a normal (not automated) window: the panel fills by
+   itself and YouTube’s own captions hide. Under WebDriver YouTube returns empty captions (D-020).
+4. Click a word → the card explains it; **S** saves it; the toolbar badge shows 1; Review → “К сцене”
+   opens the video at that moment.
+5. **Войти через OpenRouter**: if OpenRouter rejects the extension redirect URL, note it (D-022).
+6. Repeat 1–4 in Firefox with `.output/firefox-mv3`.
+
 ## Permanent install (signed)
 
 A release Firefox keeps only add-ons signed by Mozilla. Self-distribution (unlisted) needs no store listing:
