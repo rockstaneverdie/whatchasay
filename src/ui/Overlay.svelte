@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sendBg } from '../core/messaging/types';
   import Card from './Card.svelte';
   import CompactBar from './CompactBar.svelte';
   import Launcher from './Launcher.svelte';
@@ -22,6 +23,16 @@
 
   $effect(() => {
     root.dataset.theme = ui.theme;
+    root.dataset.textBg = ui.settings.panel.textBg;
+  });
+
+  // Phrases saved earlier are marked when they come up again; loaded once a track exists.
+  $effect(() => {
+    if (!ui.track || ui.savedLoaded) return;
+    ui.savedLoaded = true;
+    void sendBg({ type: 'phrases/exprs' })
+      .then((list) => (ui.savedExprs = list.map((e) => e.split(' '))))
+      .catch(() => {});
   });
 
   const pickFile = () => actions.pickFile();

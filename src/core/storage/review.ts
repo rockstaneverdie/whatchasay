@@ -1,4 +1,7 @@
+import { normalizeExpr } from './expr';
 import { getDb, newSrs, type SavedPhrase, type SrsState } from './idb';
+
+export { normalizeExpr };
 
 /**
  * Spaced repetition for saved phrases: a small SM-2 variant with four answers. Pure scheduling
@@ -74,16 +77,6 @@ export async function gradePhrase(id: number, grade: Grade, now = Date.now()): P
   const next = { ...p, srs: schedule(p.srs, grade, now) };
   await db.put('phrases', next);
   return next;
-}
-
-/** Lower-case words, apostrophes unified: how saved expressions are matched in subtitles. */
-export function normalizeExpr(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/[^\p{L}\p{N}' ]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** Expressions to mark in the subtitles; short or very common single words are left out. */

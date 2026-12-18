@@ -515,10 +515,15 @@ export const scenarios = {
 
   async 'm2-key-never-in-content'(ctx) {
     const { readFileSync } = await import('node:fs');
-    const js = readFileSync(`${ctx.root}/.output/firefox-mv3/content-scripts/content.js`, 'utf8');
-    const leaks = ['geminiKey', 'openaiKey', 'loadSecrets', 'x-goog-api-key', 'authorization'].filter((s) =>
-      js.includes(s),
-    );
+    const js = readFileSync(`${ctx.root}/.output/${ctx.browser}-mv3/content-scripts/content.js`, 'utf8');
+    const leaks = [
+      'geminiKey',
+      'openaiKey',
+      'loadSecrets',
+      'x-goog-api-key',
+      'x-api-key',
+      'authorization',
+    ].filter((s) => js.includes(s));
     if (leaks.length) throw new Error(`content script references: ${leaks}`);
     return { checked: 'content.js has no key handling code' };
   },
@@ -815,7 +820,11 @@ async function e2eCall(ctx, op, payload) {
 
 /** Settings live in storage; content scripts and the background pick changes up without reloads. */
 async function setModel(ctx, model, _reload = true, baseUrl = 'http://localhost:5556/v1') {
-  await e2eCall(ctx, 'settings', { provider: 'openai-compat', openai: { baseUrl, model } });
+  await e2eCall(ctx, 'settings', {
+    provider: 'custom',
+    baseUrls: { custom: baseUrl },
+    models: { custom: model },
+  });
 }
 
 async function shadowFind(ctx, selector) {

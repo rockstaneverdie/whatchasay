@@ -43,6 +43,8 @@ export interface Settings {
     osBaseUrl: string;
     /** Align downloaded subtitles to the page's own track when one is available. */
     autoSync: boolean;
+    /** YouTube: load the video's own captions automatically (D-020). */
+    youtubeAuto: boolean;
   };
 }
 
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     osLanguages: 'en',
     osBaseUrl: 'https://api.opensubtitles.com/api/v1',
     autoSync: true,
+    youtubeAuto: true,
   },
 };
 

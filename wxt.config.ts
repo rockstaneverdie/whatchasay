@@ -31,7 +31,8 @@ export default defineConfig({
         'Learn English from videos: click any word or line in the subtitles and get a short explanation of the scene.',
       // identity: the OpenRouter sign-in (launchWebAuthFlow). E2E builds get webRequest up front: tests
       // cannot click the permission grant (see D-008).
-      permissions: ['storage', 'identity', ...(e2e ? ['webRequest'] : [])],
+      // activeTab: the popup may read the current tab's URL to decide what to suggest.
+      permissions: ['storage', 'identity', 'activeTab', ...(e2e ? ['webRequest'] : [])],
       // FR-S8 opt-in: spotting subtitle files the page loads.
       optional_permissions: e2e ? [] : ['webRequest'],
       // AI providers with fixed hosts (core/ai/catalog.ts), granted at install so a key works at once.

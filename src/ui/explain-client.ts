@@ -3,7 +3,8 @@ import type { ExplainMode } from '../core/ai/types';
 import { EXPLAIN_PORT, sendBg, type ExplainClientMsg, type ExplainServerMsg } from '../core/messaging/types';
 import { formatMediaInfo } from '../core/subtitles/media-info';
 import { log, safe } from '../utils/log';
-import { pageTitle } from '../utils/page';
+import { normalizeExpr } from '../core/storage/expr';
+import { pageTitle, sceneUrl } from '../utils/page';
 import type { SubtextApp } from './app';
 import type { ExplainTarget } from './state.svelte';
 
@@ -210,9 +211,15 @@ export class ExplainClient {
         type: card.type ?? 'other',
         show: formatMediaInfo(this.state.mediaInfo) || pageTitle(),
         time: cue.start,
+        pageUrl: sceneUrl(cue.start),
+        mediaKey: this.app.currentMediaKey || undefined,
       },
     });
     card.saved = true;
+    const words = normalizeExpr(card.expr ?? card.target.focusText ?? '')
+      .split(' ')
+      .filter(Boolean);
+    if (words.length) this.state.savedExprs = [...this.state.savedExprs, words];
     this.app.toast(this.state.t('toast.saved'), undefined, 1500);
   }
 

@@ -20,7 +20,7 @@ import { listPageTracks, readPageTrack } from '../core/player/page-tracks';
 import type { MediaInfo, Track } from '../core/subtitles/types';
 import { sha256Hex } from '../utils/hash';
 import { log, safe } from '../utils/log';
-import { pageTitle, pageUrl } from '../utils/page';
+import { pageTitle, pageUrl, sceneTimeFromUrl } from '../utils/page';
 import type { OverlayActions } from './actions';
 import { OverlayHost } from './host';
 import Overlay from './Overlay.svelte';
@@ -59,6 +59,8 @@ export class SubtextApp {
   private raf = 0;
   private mediaKey = '';
   private lastSrc = '';
+  /** A saved phrase's "back to the scene" link is honoured once per document. */
+  private sceneDone = false;
   private file: { name: string; bytes: Uint8Array } | null = null;
   private videoCleanup: (() => void)[] = [];
   private globalCleanup: (() => void)[] = [];
@@ -254,6 +256,7 @@ export class SubtextApp {
     for (const t of ['seeking', 'seeked', 'timeupdate', 'ratechange', 'loadedmetadata'])
       on(t, this.updateClock);
     on('loadstart', () => this.onSourceChange());
+    this.seekToLinkedScene(video);
     this.prevDuration = video.duration;
     this.prevDurationAt = Date.now();
     on('durationchange', () => {
@@ -656,6 +659,20 @@ export class SubtextApp {
     this.state.toast = { id: ++this.toastSeq, text, ...(action ? { action } : {}) };
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.state.toast = null), action ? ms * 2 : ms);
+  }
+
+  /** `#wsay-t=<seconds>` (added by a saved phrase's scene link) seeks the first video once. */
+  private seekToLinkedScene(video: HTMLVideoElement) {
+    const time = sceneTimeFromUrl();
+    if (time === null || this.sceneDone) return;
+    this.sceneDone = true;
+    const go = () =>
+      safe(() => {
+        video.currentTime = time;
+        history.replaceState(history.state, '', location.href.replace(/#wsay-t=\d+$/, ''));
+      });
+    if (video.readyState >= 1) go();
+    else video.addEventListener('loadedmetadata', go, { once: true });
   }
 
   get currentVideo(): HTMLVideoElement | null {

@@ -13,10 +13,11 @@
   import { applyPageTheme } from '../../ui/pages/theme';
   import Data from './Data.svelte';
   import Phrases from './Phrases.svelte';
+  import Review from './Review.svelte';
   import SettingsForm from './SettingsForm.svelte';
   import Sources from './Sources.svelte';
 
-  const TABS = ['ai', 'learning', 'look', 'keys', 'sources', 'phrases', 'data'] as const;
+  const TABS = ['ai', 'review', 'phrases', 'learning', 'look', 'keys', 'sources', 'data'] as const;
   type Tab = (typeof TABS)[number];
   /** Old links (#settings) land on the AI tab. */
   const parse = (h: string): Tab => ((TABS as readonly string[]).includes(h) ? (h as Tab) : 'ai');
@@ -75,6 +76,8 @@
         <SettingsForm bind:settings section={tab} {t} />
       {:else if tab === 'sources'}
         <Sources bind:settings {t} />
+      {:else if tab === 'review'}
+        <Review {t} typeLabel={(type) => translate(settings?.uiLang ?? 'ru', `type.${type}` as MessageKey)} />
       {:else if tab === 'phrases'}
         <Phrases
           {t}

@@ -14,8 +14,9 @@ import { serve } from './serve-fixtures.mjs';
 import { liveScenarios } from './e2e-live.mjs';
 import { m4bScenarios } from './e2e-m4b.mjs';
 import { scenarios as localScenarios } from './e2e-scenarios.mjs';
+import { uiScenarios } from './e2e-ui.mjs';
 
-const scenarios = { ...localScenarios, ...m4bScenarios, ...liveScenarios };
+const scenarios = { ...uiScenarios, ...localScenarios, ...m4bScenarios, ...liveScenarios };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, '.e2e', process.argv.includes('--chrome') ? 'chrome' : 'firefox');
@@ -41,7 +42,9 @@ const os = await startMockOs(5557);
 
 async function startDriver() {
   if (CHROME) {
-    // Branded Chrome ignores --load-extension since 137; Chrome for Testing still honours it.
+    // Branded Chrome ignores --load-extension since 137; Chrome for Testing still honours it, so Selenium
+    // Manager is told to download it even when Chrome is installed.
+    process.env.SE_FORCE_BROWSER_DOWNLOAD ??= 'true';
     const options = new chrome.Options()
       .setBrowserVersion(process.env.CHROME_VERSION ?? 'stable')
       .addArguments(

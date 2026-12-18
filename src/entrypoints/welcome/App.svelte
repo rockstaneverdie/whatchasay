@@ -95,14 +95,16 @@
     </div>
   </header>
 
-  <section class="hero">
-    <h1>{t('wel.title')}</h1>
-    <p class="lead">{t('wel.lead')}</p>
-  </section>
+  {#if step === 0}
+    <section class="hero">
+      <h1>{t('wel.title')}</h1>
+      <p class="lead">{t('wel.lead')}</p>
+    </section>
+  {/if}
 
   <ol class="progress" aria-label="steps">
     {#each STEPS as s, i (s)}
-      <li class:on={i === step} class:done={i < step}>
+      <li class:on={i === step} class:past={i < step}>
         <button type="button" onclick={() => (step = i)} aria-current={i === step ? 'step' : undefined}>
           <span class="num">{i < step ? '✓' : i + 1}</span>
           {t(`wel.step.${s}`)}
@@ -316,7 +318,7 @@
     font-size: clamp(30px, 4.6vw, 46px);
     line-height: 1.08;
     letter-spacing: -0.02em;
-    max-width: 18ch;
+    max-width: 22ch;
   }
 
   .lead {
@@ -364,7 +366,7 @@
     border-color: var(--text);
   }
 
-  .done .num {
+  .past .num {
     background: var(--text);
     color: var(--bg);
   }

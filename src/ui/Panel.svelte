@@ -230,7 +230,7 @@
     bottom: 14%;
     transform: translateX(-50%);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .resize {

@@ -1,3 +1,5 @@
+import { YouTubeAdapter } from '../adapters/youtube/client';
+import { isYouTubeHost } from '../adapters/youtube/protocol';
 import { SubtextApp } from '../ui/app';
 import { ExplainClient } from '../ui/explain-client';
 import { SourcesClient } from '../ui/sources-client';
@@ -23,7 +25,11 @@ export default defineContentScript({
     const app = new SubtextApp(ctx);
     const explain = new ExplainClient(app);
     new SourcesClient(app);
-    ctx.onInvalidated(() => explain.destroy());
+    const youtube = isYouTubeHost(location.hostname) ? new YouTubeAdapter(app) : null;
+    ctx.onInvalidated(() => {
+      explain.destroy();
+      youtube?.destroy();
+    });
     app.start().catch((e) => log.error('start failed', e));
   },
 });

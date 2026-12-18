@@ -151,7 +151,7 @@
         type="button"
         class="btn icon"
         class:active={card.saved}
-        title={ui.t('card.save')}
+        title="{ui.t('card.save')} ({formatHotkey(ui.settings.hotkeys.save)})"
         aria-label={ui.t('card.save')}
         aria-pressed={!!card.saved}
         onclick={actions.saveCard}>★</button
@@ -171,7 +171,16 @@
         aria-pressed={card.feedback === 'up'}
         title={ui.t('card.like')}
         aria-label={ui.t('card.like')}
-        onclick={() => actions.rateCard('up')}>👍</button
+        onclick={() => actions.rateCard('up')}
+        ><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+          ><path
+            d="M7 11v9H4v-9h3zm2 9h8.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14V6a2 2 0 0 0-2-2l-3 7v9z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          /></svg
+        ></button
       >
       <button
         type="button"
@@ -180,7 +189,16 @@
         aria-pressed={card.feedback === 'down'}
         title={ui.t('card.dislike')}
         aria-label={ui.t('card.dislike')}
-        onclick={() => actions.rateCard('down')}>👎</button
+        onclick={() => actions.rateCard('down')}
+        ><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="transform: rotate(180deg)"
+          ><path
+            d="M7 11v9H4v-9h3zm2 9h8.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14V6a2 2 0 0 0-2-2l-3 7v9z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          /></svg
+        ></button
       >
       <button
         type="button"
@@ -222,9 +240,9 @@
 
   .chip {
     padding: 2px 9px;
-    border-radius: 999px;
+    border-radius: 5px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 12px;
     font-weight: 700;
   }
@@ -262,7 +280,9 @@
 
   .unsure {
     font-size: 12px;
-    color: var(--accent);
+    color: var(--text);
+    text-decoration: underline wavy var(--accent) 1.5px;
+    text-underline-offset: 3px;
     font-weight: 600;
   }
 
@@ -381,12 +401,12 @@
 
   .btn.primary {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .btn.active {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .hint {

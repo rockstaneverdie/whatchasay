@@ -23,7 +23,10 @@ function provider(gen: (signal: AbortSignal) => AsyncGenerator<string>): Provide
 
 function deps(p: Provider | (() => Promise<Provider>), over: Partial<ExplainDeps> = {}): ExplainDeps {
   return {
-    loadSettings: async () => ({ ...structuredClone(DEFAULT_SETTINGS), models: { gemini: DEFAULT_GEMINI_MODEL } }),
+    loadSettings: async () => ({
+      ...structuredClone(DEFAULT_SETTINGS),
+      models: { gemini: DEFAULT_GEMINI_MODEL },
+    }),
     loadSecrets: async () => ({ keys: { gemini: 'k' } }),
     ensureModel: async (s) => s,
     createProvider: typeof p === 'function' ? p : async () => p,

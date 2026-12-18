@@ -57,6 +57,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  /* Chrome gives extension pages `font-size: 75%`; pin the size so both browsers match. */
+  font: 15px/1.5 var(--font);
 }
 
 a {

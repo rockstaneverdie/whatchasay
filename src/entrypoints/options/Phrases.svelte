@@ -67,6 +67,11 @@
             <strong>{p.phrase}</strong>
             <span class="chip">{typeLabel(p.type)}</span>
             <span class="muted">{p.show} · {time(p.time)}</span>
+            {#if p.pageUrl}
+              <a class="scene" href={p.pageUrl} target="_blank" rel="noopener noreferrer"
+                >▶ {t('rev.scene')}</a
+              >
+            {/if}
             <button type="button" class="del" onclick={() => remove(p.id)}>{t('opt.phrases.delete')}</button>
           </div>
           {#if p.cueText !== p.phrase}<p class="cue">“{p.cueText}”</p>{/if}
@@ -78,10 +83,15 @@
 </section>
 
 <style>
+  .scene {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
   section {
-    padding: 16px 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    padding: 20px 24px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-l);
     background: var(--surface);
   }
 
@@ -115,10 +125,11 @@
 
   .chip {
     padding: 1px 8px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: #fff;
+    border-radius: 5px;
+    background: var(--mark);
+    color: var(--on-mark);
     font-size: 12px;
+    font-weight: 700;
   }
 
   .del {

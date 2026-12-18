@@ -1,4 +1,5 @@
-import type { Cue, CueKind, RawCue } from './types';
+import type { Cue, CueKind, RawCue, WordTiming } from './types';
+import { tokenizeLines } from './word-timing';
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -60,6 +61,7 @@ function classify(lines: string[]): CueKind {
 }
 
 interface Prepared {
+  words?: WordTiming[];
   start: number;
   end: number;
   lines: string[];
@@ -106,7 +108,14 @@ function prepare(raw: RawCue): Prepared | null {
     lines = stripped.map((s) => s.dash + s.rest);
   }
 
-  return { start: raw.start, end: raw.end, lines, speaker, kind: classify(lines) };
+  return {
+    start: raw.start,
+    end: raw.end,
+    lines,
+    speaker,
+    kind: classify(lines),
+    ...(raw.words ? { words: raw.words } : {}),
+  };
 }
 
 /** Max gap (s) between two identical consecutive cues that are merged into one. */
@@ -139,5 +148,7 @@ export function normalizeCues(raw: RawCue[]): Cue[] {
     text: c.lines.join(' '),
     ...(c.speaker ? { speaker: c.speaker } : {}),
     kind: c.kind,
+    // Real word timings survive only if they still line up with the displayed words.
+    ...(c.words && c.words.length === tokenizeLines(c.lines).flat().length ? { words: c.words } : {}),
   }));
 }

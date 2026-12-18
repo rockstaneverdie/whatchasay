@@ -21,7 +21,7 @@ export interface Cue {
   words?: WordTiming[];
 }
 
-export type TrackSource = 'file' | 'dom-track' | 'intercepted' | 'opensubtitles' | 'asr';
+export type TrackSource = 'file' | 'dom-track' | 'intercepted' | 'opensubtitles' | 'asr' | 'youtube';
 
 export interface Track {
   id: string;
@@ -45,4 +45,6 @@ export interface RawCue {
   start: number;
   end: number;
   text: string;
+  /** Real word timings (YouTube automatic captions). */
+  words?: WordTiming[];
 }

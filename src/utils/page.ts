@@ -15,3 +15,35 @@ export function pageTitle(): string {
     return '';
   }
 }
+
+/** Marks a moment in a page URL so a saved phrase can bring the viewer back to its scene. */
+export const SCENE_PARAM = 'wsay-t';
+
+function topPageUrl(): URL {
+  if (window.top === window) return pageUrl();
+  try {
+    return new URL(window.top!.location.href);
+  } catch {
+    // Cross-origin parent: the referrer is the embedding page in almost every player.
+    return document.referrer ? new URL(document.referrer) : pageUrl();
+  }
+}
+
+/** A link back to this moment: YouTube's own `t=` where it exists, else `#wsay-t=<seconds>`. */
+export function sceneUrl(time: number): string {
+  const u = topPageUrl();
+  const s = Math.max(0, Math.floor(time));
+  if (/(^|\.)youtube\.com$/.test(u.hostname) && u.searchParams.get('v')) {
+    u.searchParams.set('t', `${s}s`);
+    u.hash = '';
+    return u.href;
+  }
+  u.hash = `${SCENE_PARAM}=${s}`;
+  return u.href;
+}
+
+/** The scene time a link carries for this document, if any. */
+export function sceneTimeFromUrl(hash = location.hash): number | null {
+  const m = new RegExp(`[#&]${SCENE_PARAM}=(\\d+)`).exec(hash);
+  return m ? Number(m[1]) : null;
+}

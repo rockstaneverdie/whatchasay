@@ -88,6 +88,9 @@ export class OverlayState {
   encoding = $state<SubtitleEncoding | 'auto'>('auto');
   hasFile = $state(false);
   reducedMotion = $state(false);
+  /** Saved expressions as word lists (normalised), marked in the subtitles when they come up again. */
+  savedExprs = $state.raw<string[][]>([]);
+  savedLoaded = false;
   systemDark = $state(true);
 
   readonly theme = $derived(

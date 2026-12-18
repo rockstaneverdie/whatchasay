@@ -14,6 +14,8 @@
   let status = $state<TabStatus | null>(null);
   let loaded = $state(false);
   let siteAccess = $state(true);
+  /** Only web pages can host the overlay; the access hint makes no sense elsewhere. */
+  let tabIsWeb = $state(false);
   let provider = $state<ConnectionStatus | null>(null);
   let stats = $state<BgResponses['review/stats'] | null>(null);
 
@@ -34,6 +36,7 @@
     applyPageTheme(settings.theme, settings.uiLang);
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id ?? null;
+    tabIsWeb = /^https?:/.test(tab?.url ?? '');
     siteAccess = await browser.permissions.contains({ origins: ['<all_urls>'] }).catch(() => true);
     [status, provider, stats] = await Promise.all([
       toTab<TabStatus>({ type: 'ui/status' }),
@@ -110,7 +113,7 @@
   {#if !loaded}
     <div class="card skeleton" aria-busy="true"></div>
   {:else}
-    {#if !siteAccess}
+    {#if !siteAccess && !status && tabIsWeb}
       <section class="card">
         <p>{t('popup.noAccess')}</p>
         <button type="button" class="primary" onclick={grant}>{t('popup.grant')}</button>
@@ -119,7 +122,7 @@
 
     {#if provider && !provider.configured}
       <section class="card next">
-        <h2>{t('popup.connect')}</h2>
+        <h2>{t('popup.connect.title')}</h2>
         <p class="muted">{t('popup.connect.lead')}</p>
         <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
       </section>

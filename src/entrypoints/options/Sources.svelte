@@ -160,6 +160,15 @@
 </section>
 
 <section>
+  <h2>YouTube</h2>
+  <label class="check">
+    <input type="checkbox" bind:checked={settings.sources.youtubeAuto} onchange={save} />
+    {t('src.youtube')}
+  </label>
+  <p class="muted">{t('src.youtube.about')}</p>
+</section>
+
+<section>
   <h2>{t('src.sniff')}</h2>
   <label class="check">
     <input type="checkbox" checked={intercept} onchange={toggleIntercept} />
