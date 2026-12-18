@@ -14,7 +14,7 @@ function fakeApp(track: Track | null = null) {
       t: (k: string, p?: Record<string, unknown>) => `${k}${p ? JSON.stringify(p) : ''}`,
     },
     currentVideo: {} as HTMLVideoElement,
-    loadTrack: vi.fn(async (t: Track) => {
+    loadTrack: vi.fn(async (t: Track, _media?: { title?: string }) => {
       app.state.track = t;
       app.state.panelVisible = true;
     }),
@@ -62,7 +62,7 @@ describe('YouTubeAdapter', () => {
     await vi.waitFor(() => expect(app.loadTrack).toHaveBeenCalled());
     const [track, media] = app.loadTrack.mock.calls[0]!;
     expect(track).toMatchObject({ source: 'youtube', lang: 'en', label: 'YouTube · English' });
-    expect(track.cues[0].text).toBe('Hello there.');
+    expect(track.cues[0]!.text).toBe('Hello there.');
     expect(media).toEqual({ title: 'An invented short film' });
     expect(document.documentElement.getAttribute('data-whatchasay-cc')).toBe('hide');
   });
