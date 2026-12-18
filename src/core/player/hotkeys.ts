@@ -1,10 +1,12 @@
-export type HotkeyAction = 'togglePanel' | 'explain' | 'repeat' | 'offsetBack' | 'offsetForward';
+export type HotkeyAction = 'togglePanel' | 'explain' | 'repeat' | 'save' | 'offsetBack' | 'offsetForward';
 
 /** `KeyboardEvent.code` based, so they work on any keyboard layout (e.g. Russian). */
 export const DEFAULT_HOTKEYS: Record<HotkeyAction, string> = {
   togglePanel: 'Alt+KeyL',
   explain: 'KeyE',
   repeat: 'KeyR',
+  /** Only while an explanation card is open. */
+  save: 'KeyS',
   offsetBack: 'BracketLeft',
   offsetForward: 'BracketRight',
 };

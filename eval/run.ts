@@ -17,7 +17,7 @@ import { GeminiProvider } from '../src/core/ai/provider-gemini';
 import { OpenAICompatProvider } from '../src/core/ai/provider-openai-compat';
 import { ResponseParser } from '../src/core/ai/response-parser';
 import type { ExplainRequest, Provider } from '../src/core/ai/types';
-import { DEFAULT_SETTINGS, type Level, type OutLang } from '../src/core/storage/settings';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS, type Level, type OutLang } from '../src/core/storage/settings';
 import type { Cue, MediaInfo, Track } from '../src/core/subtitles/types';
 
 interface EvalCase {
@@ -97,7 +97,7 @@ function makeProvider(): { provider: Provider; label: string; delayMs: number } 
   }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('set GEMINI_API_KEY (or use --mock / EVAL_PROVIDER=openai)');
-  const model = process.env.GEMINI_MODEL ?? DEFAULT_SETTINGS.gemini.model;
+  const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
   // Free tier is rate limited; space the requests out.
   return {
     provider: new GeminiProvider({ apiKey, model }),

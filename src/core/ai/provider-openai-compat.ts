@@ -4,6 +4,8 @@ import { readSSE } from './sse';
 import { ProviderError, type ExplainRequest, type ModelInfo, type Provider } from './types';
 
 export interface OpenAICompatConfig {
+  /** Catalog id; part of the cache key. */
+  id?: string;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -21,11 +23,12 @@ export function normalizeBaseUrl(url: string): string {
 
 /** FR-A3: any `/chat/completions` server — Groq, OpenRouter, Ollama, LM Studio. */
 export class OpenAICompatProvider implements Provider {
-  readonly id = 'openai-compat' as const;
+  readonly id: string;
   private readonly fetch: typeof fetch;
   private readonly base: string;
 
   constructor(private readonly cfg: OpenAICompatConfig) {
+    this.id = cfg.id ?? 'custom';
     this.fetch = cfg.fetch ?? globalThis.fetch.bind(globalThis);
     this.base = normalizeBaseUrl(cfg.baseUrl);
   }
@@ -35,6 +38,8 @@ export class OpenAICompatProvider implements Provider {
     return {
       'content-type': 'application/json',
       ...(this.cfg.apiKey ? { authorization: `Bearer ${this.cfg.apiKey}` } : {}),
+      // OpenRouter shows the app name in the user's activity log.
+      ...(this.base.includes('openrouter.ai') ? { 'x-title': 'WhatchaSay?' } : {}),
     };
   }
 
@@ -52,7 +57,7 @@ export class OpenAICompatProvider implements Provider {
 
   async *explain(req: ExplainRequest, signal: AbortSignal): AsyncGenerator<string> {
     if (!this.base) throw new ProviderError('no-key', 'no base URL');
-    if (!this.cfg.model) throw new ProviderError('no-key', 'no model selected');
+    if (!this.cfg.model) throw new ProviderError('bad-model', 'no model selected');
     let res: Response;
     try {
       res = await this.fetch(`${this.base}/chat/completions`, {

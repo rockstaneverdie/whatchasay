@@ -1,5 +1,5 @@
 import { ExplainService } from '../core/ai/explain-service';
-import { frames, route, saveFrames } from '../core/messaging/bg-router';
+import { frames, route, saveFrames, updateBadge } from '../core/messaging/bg-router';
 import { EXPLAIN_PORT, type BgRequest } from '../core/messaging/types';
 import { sniffer } from '../core/sources/sniffer';
 
@@ -16,6 +16,14 @@ export default defineBackground(() => {
     frames.forget(tabId);
     saveFrames();
   });
+
+  // First install: the welcome flow (connect an AI, pick a level, try a demo scene).
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason === 'install' && import.meta.env.MODE !== 'e2e')
+      void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
+    void updateBadge();
+  });
+  browser.runtime.onStartup?.addListener(() => void updateBadge());
 
   const explain = new ExplainService();
 

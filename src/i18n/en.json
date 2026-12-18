@@ -74,6 +74,8 @@
   "error.server": "The provider had an error.",
   "error.blocked": "The provider declined to answer for this fragment.",
   "error.no-permission": "No permission to reach this address. Grant it in settings.",
+  "error.no-credits": "No credits left with the provider for this model. Pick a free model in settings.",
+  "error.bad-model": "This model is not available. Pick another one in settings.",
   "error.unknown": "Something went wrong.",
   "error.openSettings": "Open settings",
   "error.retry": "Retry",

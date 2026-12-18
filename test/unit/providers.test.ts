@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseRetryAfter } from '../../src/core/ai/http-errors';
 import { GeminiProvider, thinkingConfigFor } from '../../src/core/ai/provider-gemini';
+import { AnthropicProvider } from '../../src/core/ai/provider-anthropic';
 import { OpenAICompatProvider } from '../../src/core/ai/provider-openai-compat';
 import type { ExplainRequest } from '../../src/core/ai/types';
 
@@ -82,7 +83,7 @@ describe('GeminiProvider', () => {
       ],
       [json(429, {}, { 'retry-after': '7' }), 'rate-limit', 7],
       [json(503, { error: { message: 'overloaded' } }), 'server'],
-      [json(404, { error: { message: 'model not found' } }), 'bad-response'],
+      [json(404, { error: { message: 'model not found' } }), 'bad-model'],
     ];
     for (const [res, code, retryAfter] of cases) {
       const p = new GeminiProvider({ apiKey: 'k', model: 'gemini-x', fetch: vi.fn().mockResolvedValue(res) });
@@ -216,5 +217,58 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter('5')).toBe(5);
     expect(parseRetryAfter(new Date(10_000).toUTCString(), 0)).toBe(10);
     expect(parseRetryAfter(null)).toBeUndefined();
+  });
+});
+
+describe('AnthropicProvider', () => {
+  it('streams text deltas from the Messages API with the browser-access header', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        sse([
+          { type: 'message_start', message: {} },
+          { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Back to ' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'the start.' } },
+          { type: 'message_stop' },
+        ]),
+      );
+    const p = new AnthropicProvider({ apiKey: 'SECRET', model: 'claude-haiku-5-5', fetch });
+    expect(await drain(p.explain(req, new AbortController().signal))).toBe('Back to the start.');
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
+    expect(init.headers['x-api-key']).toBe('SECRET');
+    expect(init.headers['anthropic-dangerous-direct-browser-access']).toBe('true');
+    const body = JSON.parse(init.body);
+    expect(body.system).toContain('CEFR level B1');
+    expect(body.stream).toBe(true);
+  });
+
+  it('turns a stream error event into a ProviderError', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        sse([{ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }]),
+      );
+    const p = new AnthropicProvider({ apiKey: 'k', model: 'm', fetch });
+    await expect(drain(p.explain(req, new AbortController().signal))).rejects.toMatchObject({
+      code: 'server',
+    });
+  });
+
+  it('maps 402 to no-credits and lists models across pages', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(402, { error: { message: 'credit balance is too low' } }))
+      .mockResolvedValueOnce(
+        json(200, { data: [{ id: 'a', display_name: 'A' }], has_more: true, last_id: 'a' }),
+      )
+      .mockResolvedValueOnce(json(200, { data: [{ id: 'b' }], has_more: false }));
+    const p = new AnthropicProvider({ apiKey: 'k', model: 'm', fetch });
+    await expect(drain(p.explain(req, new AbortController().signal))).rejects.toMatchObject({
+      code: 'no-credits',
+    });
+    expect((await p.listModels()).map((m) => m.id)).toEqual(['a', 'b']);
+    expect(fetch.mock.calls[2]![0]).toContain('after_id=a');
   });
 });

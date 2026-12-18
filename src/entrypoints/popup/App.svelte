@@ -1,18 +1,24 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getProvider } from '../../core/ai/catalog';
+  import type { ConnectionStatus } from '../../core/ai/connection';
   import { sendBg, type BgResponses, type TabRequest, type TabStatus } from '../../core/messaging/types';
-  import { DEFAULT_SETTINGS, loadSettings, type UiLang } from '../../core/storage/settings';
+  import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
   import Logo from '../../ui/brand/Logo.svelte';
+  import ProviderTile from '../../ui/pages/ProviderTile.svelte';
+  import { applyPageTheme } from '../../ui/pages/theme';
 
-  let lang = $state<UiLang>(DEFAULT_SETTINGS.uiLang);
+  let settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
   let tabId = $state<number | null>(null);
   let status = $state<TabStatus | null>(null);
   let loaded = $state(false);
   let siteAccess = $state(true);
-  let provider = $state<BgResponses['provider/status'] | null>(null);
+  let provider = $state<ConnectionStatus | null>(null);
+  let stats = $state<BgResponses['review/stats'] | null>(null);
 
-  const t = (key: PageKey, params?: Record<string, string | number>) => pageT(lang, key, params);
+  const t = (key: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, key, params);
+  const def = $derived(provider ? getProvider(provider.active) : null);
 
   async function toTab<T>(msg: TabRequest): Promise<T | null> {
     if (tabId === null) return null;
@@ -24,13 +30,15 @@
   }
 
   onMount(async () => {
-    lang = (await loadSettings()).uiLang;
+    settings = await loadSettings();
+    applyPageTheme(settings.theme, settings.uiLang);
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id ?? null;
     siteAccess = await browser.permissions.contains({ origins: ['<all_urls>'] }).catch(() => true);
-    [status, provider] = await Promise.all([
+    [status, provider, stats] = await Promise.all([
       toTab<TabStatus>({ type: 'ui/status' }),
       sendBg({ type: 'provider/status' }).catch(() => null),
+      sendBg({ type: 'review/stats' }).catch(() => null),
     ]);
     loaded = true;
   });
@@ -41,6 +49,11 @@
 
   async function togglePanel() {
     status = (await toTab<TabStatus>({ type: 'ui/toggle-panel' })) ?? status;
+  }
+
+  async function font(delta: number) {
+    const next = Math.round((settings.panel.fontScale + delta) * 100) / 100;
+    settings = await saveSettings({ panel: { fontScale: next } });
   }
 
   // Firefox closes a popup when a file picker opens, so the picker lives in a small window.
@@ -55,302 +68,308 @@
     window.close();
   }
 
-  async function openOptions(section: 'settings' | 'phrases') {
-    if (section === 'settings') await browser.runtime.openOptionsPage();
-    else await browser.tabs.create({ url: browser.runtime.getURL('/options.html#phrases') });
+  async function openPage(hash: string) {
+    await browser.tabs.create({ url: browser.runtime.getURL(`/options.html#${hash}`) });
     window.close();
+  }
+
+  function onPagesClick(e: MouseEvent, hash: string) {
+    e.preventDefault();
+    void openPage(hash);
   }
 </script>
 
 <main>
   <header>
     <Logo class="logo" label="WhatchaSay?" />
+    <a
+      class="icon"
+      href="/options.html#ai"
+      title={t('popup.settings')}
+      aria-label={t('popup.settings')}
+      onclick={(e) => onPagesClick(e, 'ai')}
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
+        ><path
+          d="M4 7h10M18 7h2M4 17h4M12 17h8"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        /><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2" /><circle
+          cx="10"
+          cy="17"
+          r="2.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        /></svg
+      >
+    </a>
   </header>
 
   {#if !loaded}
-    <p class="muted">…</p>
+    <div class="card skeleton" aria-busy="true"></div>
   {:else}
     {#if !siteAccess}
-      <section class="card notice">
+      <section class="card">
         <p>{t('popup.noAccess')}</p>
         <button type="button" class="primary" onclick={grant}>{t('popup.grant')}</button>
+      </section>
+    {/if}
+
+    {#if provider && !provider.configured}
+      <section class="card next">
+        <h2>{t('popup.connect')}</h2>
+        <p class="muted">{t('popup.connect.lead')}</p>
+        <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
       </section>
     {/if}
 
     {#if status?.hasVideo}
       <section class="card">
         <div class="status">
-          <span class="dot" class:on={!!status.trackLabel}></span>
-          <div>
-            <div class="label">{t('popup.videoFound')}</div>
-            <div class="value">
-              {#if status.trackLabel}
-                {t('popup.track', { label: status.trackLabel, n: status.cues ?? 0 })}
-              {:else}
-                <span class="muted">{t('popup.noTrack')}</span>
-              {/if}
-            </div>
-          </div>
+          <span class="label">{t('popup.videoFound')}</span>
+          {#if status.trackLabel}
+            <span class="value">{t('popup.track', { label: status.trackLabel, n: status.cues ?? 0 })}</span>
+          {:else}
+            <span class="value muted">{t('popup.noTrack')}</span>
+          {/if}
         </div>
-        <button type="button" class="primary" onclick={openUpload}>{t('popup.load')}</button>
+        {#if !status.trackLabel}
+          <button type="button" class={provider?.configured ? 'mark' : ''} onclick={openUpload}
+            >{t('popup.load')}</button
+          >
+        {/if}
         <button
           type="button"
           class="switch"
           role="switch"
           aria-checked={status.panelVisible}
-          title={t('popup.toggle')}
           onclick={togglePanel}
         >
           <span>{t('popup.panel')}</span>
           <span class="track" aria-hidden="true"><span class="knob"></span></span>
         </button>
+        <div class="fontrow">
+          <span>{t('popup.font')}</span>
+          <span class="stepper">
+            <button
+              type="button"
+              aria-label="A−"
+              disabled={settings.panel.fontScale <= 0.7}
+              onclick={() => font(-0.1)}>A−</button
+            >
+            <span class="scale">{Math.round(settings.panel.fontScale * 100)}%</span>
+            <button
+              type="button"
+              aria-label="A+"
+              disabled={settings.panel.fontScale >= 1.6}
+              onclick={() => font(0.1)}>A+</button
+            >
+          </span>
+        </div>
+        {#if status.trackLabel}
+          <button type="button" class="ghost small" onclick={openUpload}>{t('popup.load')}</button>
+        {/if}
       </section>
     {:else}
       <section class="card">
-        <p class="muted">{status?.closedPlayer ? t('popup.closedPlayer') : t('popup.noVideo')}</p>
+        <p class="muted">{status?.closedPlayer ? t('popup.closedPlayer') : t('popup.openVideo')}</p>
       </section>
     {/if}
 
-    <footer>
-      <p class="provider">
-        <span class="dot small" class:on={provider?.configured} class:warn={!provider?.configured}></span>
-        {#if provider?.configured}
-          {t('popup.provider', { provider: provider.provider, model: provider.model })}
-        {:else}
-          {t('popup.noKey')}
-        {/if}
-      </p>
-      <nav>
-        <button type="button" class="ghost" onclick={() => openOptions('settings')}
-          >{t('popup.settings')}</button
+    {#if stats && stats.total > 0}
+      <section class="card row">
+        <div class="status">
+          <span class="value">{t('popup.phrasesCount', { n: stats.total })}</span>
+          {#if stats.due > 0}<span class="muted">{t('popup.reviewDue', { n: stats.due })}</span>{/if}
+        </div>
+        <button type="button" class={stats.due > 0 ? 'mark' : ''} onclick={() => openPage('review')}
+          >{t('popup.review')}</button
         >
-        <button type="button" class="ghost" onclick={() => openOptions('phrases')}
-          >{t('popup.phrases')}</button
-        >
-      </nav>
-    </footer>
+      </section>
+    {/if}
+
+    {#if provider?.configured && def}
+      <footer>
+        <ProviderTile {def} size={22} />
+        <span class="ai">{def.name}{provider.model ? ` · ${provider.model}` : ''}</span>
+        <a href="/options.html#ai" onclick={(e) => onPagesClick(e, 'ai')}>{t('popup.change')}</a>
+      </footer>
+    {/if}
   {/if}
 </main>
 
 <style>
-  /* Brand: black and white only (brand/README.md); red is kept for the one warning state. */
   main {
-    --ink: #000;
-    --paper: #fff;
-    --soft: #f2f2f2;
-    --rule: #e3e3e3;
-    --dim: #6b6b6b;
-    --alert: #c0262d;
     width: 320px;
-    padding: 16px;
-    background: var(--paper);
-    color: var(--ink);
-    font-family:
-      Inter,
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      sans-serif;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    main {
-      --ink: #fff;
-      --paper: #000;
-      --soft: #151515;
-      --rule: #2a2a2a;
-      --dim: #9a9a9a;
-      --alert: #ff6b6b;
-    }
-  }
-
-  :global(body) {
-    background: #fff;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(body) {
-      background: #000;
-    }
+    padding: 14px;
+    display: grid;
+    gap: 10px;
   }
 
   header {
-    padding: 0 0 14px;
-    margin-left: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0 4px;
   }
 
   header :global(.logo) {
     display: block;
-    height: 34px;
+    height: 28px;
     width: auto;
+    margin-left: -3px;
   }
 
-  p {
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-s);
+    color: var(--text);
+  }
+
+  .icon:hover {
+    background: var(--sunken);
+  }
+
+  p,
+  h2 {
     margin: 0;
   }
 
-  .muted {
-    color: var(--dim);
-    font-size: 13px;
+  h2 {
+    font-size: 16px;
   }
 
   .card {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+    display: grid;
+    gap: 10px;
     padding: 14px;
-    border-radius: 14px;
-    background: var(--soft);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-m);
+    background: var(--surface);
   }
 
-  .notice {
-    margin-bottom: 10px;
-    font-size: 13px;
+  .card.next {
+    border-color: var(--text);
+  }
+
+  .card.row {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .skeleton {
+    height: 96px;
+    background: var(--sunken);
+    border-color: transparent;
   }
 
   .status {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
+    display: grid;
+    gap: 2px;
   }
 
   .label {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--dim);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
   }
 
   .value {
-    margin-top: 2px;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
 
-  .dot {
-    flex: none;
-    box-sizing: border-box;
-    width: 10px;
-    height: 10px;
-    margin-top: 3px;
-    border: 2px solid var(--ink);
-    border-radius: 50%;
-  }
-
-  .dot.on {
-    background: var(--ink);
-  }
-
-  .dot.small {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin: 0 6px 1px 0;
-    vertical-align: middle;
-  }
-
-  .dot.warn {
-    border-color: var(--alert);
-  }
-
-  button {
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  .primary {
-    padding: 10px 14px;
-    border: 0;
-    border-radius: 10px;
-    background: var(--ink);
-    color: var(--paper);
-    font-weight: 600;
-  }
-
-  .primary:hover {
-    opacity: 0.85;
-  }
-
-  .switch {
+  .switch,
+  .fontrow {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 2px 0 0;
+    min-height: 32px;
+    padding: 0;
     border: 0;
     background: transparent;
+    font-weight: 500;
     font-size: 14px;
   }
 
   .switch .track {
     position: relative;
     box-sizing: border-box;
-    width: 36px;
-    height: 20px;
-    border: 2px solid var(--ink);
+    width: 38px;
+    height: 22px;
+    border: 2px solid var(--text);
     border-radius: 999px;
     transition: background 0.15s;
   }
 
   .switch .knob {
     position: absolute;
-    top: 2px;
-    left: 2px;
+    top: 3px;
+    left: 3px;
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--text);
     transition: transform 0.15s;
   }
 
   .switch[aria-checked='true'] .track {
-    background: var(--ink);
+    background: var(--mark);
   }
 
   .switch[aria-checked='true'] .knob {
-    background: var(--paper);
+    background: var(--on-mark);
     transform: translateX(16px);
   }
 
-  footer {
-    margin-top: 14px;
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
 
-  .provider {
-    font-size: 12px;
-    color: var(--dim);
+  .stepper button {
+    min-height: 30px;
+    padding: 2px 10px;
+    font-size: 13px;
   }
 
-  nav {
-    display: flex;
-    gap: 8px;
-    margin-top: 10px;
+  .scale {
+    min-width: 42px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
   }
 
-  .ghost {
-    flex: 1;
-    padding: 8px 10px;
-    border: 1.5px solid var(--rule);
-    border-radius: 10px;
-    background: transparent;
+  .small {
+    min-height: 32px;
+    justify-self: start;
+    padding: 4px 8px;
+    font-size: 13px;
     font-weight: 500;
+    color: var(--muted);
   }
 
-  .ghost:hover {
-    border-color: var(--ink);
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px 0;
+    font-size: 12px;
+    color: var(--muted);
   }
 
-  button:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .switch .track,
-    .switch .knob {
-      transition: none;
-    }
+  .ai {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

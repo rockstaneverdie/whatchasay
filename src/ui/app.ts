@@ -557,6 +557,9 @@ export class SubtextApp {
       case 'repeat':
         this.actions.repeatCue(this.state.focus);
         break;
+      case 'save':
+        this.actions.saveCard();
+        break;
       case 'offset':
         this.actions.nudgeOffset(a.deltaMs);
         break;

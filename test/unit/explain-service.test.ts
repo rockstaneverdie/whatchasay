@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExplainService, type ExplainDeps } from '../../src/core/ai/explain-service';
 import { ProviderError, type ExplainRequest, type Provider } from '../../src/core/ai/types';
 import type { ExplainServerMsg } from '../../src/core/messaging/types';
-import { DEFAULT_SETTINGS } from '../../src/core/storage/settings';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS } from '../../src/core/storage/settings';
 
 const req: ExplainRequest = {
   media: {},
@@ -23,8 +23,9 @@ function provider(gen: (signal: AbortSignal) => AsyncGenerator<string>): Provide
 
 function deps(p: Provider | (() => Promise<Provider>), over: Partial<ExplainDeps> = {}): ExplainDeps {
   return {
-    loadSettings: async () => structuredClone(DEFAULT_SETTINGS),
-    loadSecrets: async () => ({ geminiKey: 'k' }),
+    loadSettings: async () => ({ ...structuredClone(DEFAULT_SETTINGS), models: { gemini: DEFAULT_GEMINI_MODEL } }),
+    loadSecrets: async () => ({ keys: { gemini: 'k' } }),
+    ensureModel: async (s) => s,
     createProvider: typeof p === 'function' ? p : async () => p,
     getCached: vi.fn().mockResolvedValue(null),
     putCached: vi.fn().mockResolvedValue(undefined),
@@ -62,7 +63,7 @@ describe('ExplainService', () => {
     expect(d.putCached).toHaveBeenCalledWith(
       done.cacheKey,
       done.result,
-      DEFAULT_SETTINGS.gemini.model,
+      DEFAULT_GEMINI_MODEL,
       20 * 1024 * 1024,
     );
   });

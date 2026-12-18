@@ -62,15 +62,27 @@ export function findVideos(root: Document | ShadowRoot, roots?: ShadowRoot[]): H
 }
 
 type MaybeClosed = Element & { openOrClosedShadowRoot?: ShadowRoot | null };
+type ChromeDom = { dom?: { openOrClosedShadowRoot?: (el: Element) => ShadowRoot | null } };
+
+function closedRootOf(el: MaybeClosed): ShadowRoot | null | undefined {
+  // Firefox exposes it on the element, Chrome through chrome.dom (content scripts only).
+  if ('openOrClosedShadowRoot' in el) return el.openOrClosedShadowRoot;
+  const dom = (globalThis as { chrome?: ChromeDom }).chrome?.dom;
+  try {
+    return dom?.openOrClosedShadowRoot?.(el);
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Closed shadow roots are off limits by design (FR-V6). Firefox lets extensions *see* them via
+ * Closed shadow roots are off limits by design (FR-V6). Firefox and Chrome let extensions *see* them via
  * `openOrClosedShadowRoot`; it is used only to tell the user why nothing appears, never to mount.
  */
 export function hasClosedPlayer(doc: Document): boolean {
   for (const el of Array.from(doc.querySelectorAll('*')) as MaybeClosed[]) {
     if (el.shadowRoot || !el.tagName.includes('-')) continue;
-    const closed = el.openOrClosedShadowRoot;
+    const closed = closedRootOf(el);
     if (closed?.querySelector('video')) return true;
   }
   return false;

@@ -1,11 +1,16 @@
-import { getDb, type SavedPhrase } from './idb';
+import { getDb, newSrs, type SavedPhrase } from './idb';
 
-export async function addPhrase(p: Omit<SavedPhrase, 'id' | 'createdAt'>): Promise<number> {
-  return (await getDb()).add('phrases', { ...p, createdAt: Date.now() });
+export async function addPhrase(p: Omit<SavedPhrase, 'id' | 'createdAt' | 'srs'>): Promise<number> {
+  const createdAt = Date.now();
+  return (await getDb()).add('phrases', { ...p, createdAt, srs: newSrs(createdAt) });
 }
 
 export async function listPhrases(): Promise<SavedPhrase[]> {
   return (await (await getDb()).getAllFromIndex('phrases', 'byCreatedAt')).reverse();
+}
+
+export async function updatePhrase(p: SavedPhrase): Promise<void> {
+  await (await getDb()).put('phrases', p);
 }
 
 export async function deletePhrase(id: number): Promise<void> {

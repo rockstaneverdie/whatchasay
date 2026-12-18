@@ -1,90 +1,179 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../../core/storage/settings';
+  import {
+    DEFAULT_SETTINGS,
+    loadSettings,
+    onSettingsChanged,
+    type Settings,
+  } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
   import { translate, type MessageKey } from '../../i18n';
+  import Logo from '../../ui/brand/Logo.svelte';
+  import ProviderHub from '../../ui/pages/ProviderHub.svelte';
+  import { applyPageTheme } from '../../ui/pages/theme';
   import Data from './Data.svelte';
   import Phrases from './Phrases.svelte';
   import SettingsForm from './SettingsForm.svelte';
   import Sources from './Sources.svelte';
 
-  type Tab = 'settings' | 'sources' | 'phrases' | 'data';
+  const TABS = ['ai', 'learning', 'look', 'keys', 'sources', 'phrases', 'data'] as const;
+  type Tab = (typeof TABS)[number];
+  /** Old links (#settings) land on the AI tab. */
+  const parse = (h: string): Tab => ((TABS as readonly string[]).includes(h) ? (h as Tab) : 'ai');
 
   let settings = $state<Settings | null>(null);
-  let tab = $state<Tab>((location.hash.slice(1) as Tab) || 'settings');
+  let tab = $state<Tab>(parse(location.hash.slice(1)));
 
   const t = (key: PageKey, params?: Record<string, string | number>) =>
     pageT(settings?.uiLang ?? DEFAULT_SETTINGS.uiLang, key, params);
 
   onMount(() => {
-    void loadSettings().then((s) => (settings = s));
-    const onHash = () => (tab = (location.hash.slice(1) as Tab) || 'settings');
+    void loadSettings().then((s) => {
+      settings = s;
+      applyPageTheme(s.theme, s.uiLang);
+    });
+    const off = onSettingsChanged((s) => {
+      if (!settings) return;
+      settings.theme = s.theme;
+      settings.uiLang = s.uiLang;
+      applyPageTheme(s.theme, s.uiLang);
+    });
+    const onHash = () => (tab = parse(location.hash.slice(1)));
     addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
+    return () => {
+      off();
+      removeEventListener('hashchange', onHash);
+    };
   });
 
   $effect(() => {
     document.title = t('opt.title');
-    document.documentElement.lang = settings?.uiLang ?? 'ru';
   });
 </script>
 
-<main>
-  <header>
-    <h1>WhatchaSay?</h1>
+<div class="layout">
+  <aside>
+    <a class="brand" href="#ai" aria-label="WhatchaSay?"><Logo class="logo" /></a>
     <nav aria-label="sections">
-      {#each ['settings', 'sources', 'phrases', 'data'] as const as id (id)}
+      {#each TABS as id (id)}
         <a href="#{id}" aria-current={tab === id ? 'page' : undefined}>{t(`opt.tab.${id}`)}</a>
       {/each}
     </nav>
-  </header>
+  </aside>
 
-  {#if settings}
-    {#if tab === 'settings'}
-      <SettingsForm bind:settings {t} />
-    {:else if tab === 'sources'}
-      <Sources bind:settings {t} />
-    {:else if tab === 'phrases'}
-      <Phrases {t} typeLabel={(type) => translate(settings?.uiLang ?? 'ru', `type.${type}` as MessageKey)} />
-    {:else}
-      <Data bind:settings {t} />
+  <main>
+    {#if settings}
+      {#if tab === 'ai'}
+        <h1>{t('hub.title')}</h1>
+        <p class="lead">{t('hub.lead')}</p>
+        <ProviderHub bind:settings {t} />
+        <section class="privacy">
+          <h2>{t('opt.privacy')}</h2>
+          <p>{t('opt.privacy.text')}</p>
+        </section>
+      {:else if tab === 'learning' || tab === 'look' || tab === 'keys'}
+        <SettingsForm bind:settings section={tab} {t} />
+      {:else if tab === 'sources'}
+        <Sources bind:settings {t} />
+      {:else if tab === 'phrases'}
+        <Phrases
+          {t}
+          typeLabel={(type) => translate(settings?.uiLang ?? 'ru', `type.${type}` as MessageKey)}
+        />
+      {:else}
+        <Data bind:settings {t} />
+      {/if}
     {/if}
-  {/if}
-</main>
+  </main>
+</div>
 
 <style>
-  main {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 24px 20px 64px;
+  .layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 820px);
+    gap: 40px;
+    justify-content: center;
+    padding: 32px 24px 80px;
   }
 
-  header {
-    display: flex;
-    align-items: baseline;
-    gap: 24px;
-    margin-bottom: 16px;
+  aside {
+    position: sticky;
+    top: 32px;
+    align-self: start;
   }
 
-  h1 {
-    margin: 0;
-    font-size: 24px;
+  .brand {
+    display: block;
+    margin: 0 0 24px 8px;
+    color: var(--text);
+  }
+
+  .brand :global(.logo) {
+    display: block;
+    height: 30px;
+    width: auto;
   }
 
   nav {
-    display: flex;
-    gap: 14px;
+    display: grid;
+    gap: 2px;
   }
 
   nav a {
+    padding: 8px 12px;
+    border-radius: var(--r-s);
     text-decoration: none;
     color: var(--muted);
     font-weight: 600;
-    padding-bottom: 2px;
+  }
+
+  nav a:hover {
+    background: var(--sunken);
+    color: var(--text);
   }
 
   nav a[aria-current='page'] {
+    background: var(--surface);
     color: var(--text);
-    border-bottom: 2px solid var(--accent);
+    box-shadow: inset 3px 0 0 var(--text);
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    letter-spacing: -0.01em;
+  }
+
+  .lead {
+    margin: 0 0 24px;
+    color: var(--muted);
+    max-width: 60ch;
+  }
+
+  .privacy {
+    margin-top: 32px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .privacy h2 {
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  @media (max-width: 760px) {
+    .layout {
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    aside {
+      position: static;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+    }
   }
 </style>

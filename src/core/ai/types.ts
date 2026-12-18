@@ -75,6 +75,10 @@ export type ProviderErrorCode =
   | 'server'
   | 'blocked'
   | 'no-permission'
+  /** 402: the account has no credits for a paid model. */
+  | 'no-credits'
+  /** The model id does not exist or is not available to this key. */
+  | 'bad-model'
   | 'aborted';
 
 export class ProviderError extends Error {

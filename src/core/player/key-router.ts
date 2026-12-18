@@ -21,6 +21,7 @@ export type KeyAction =
   | { kind: 'toggle-panel' }
   | { kind: 'explain' }
   | { kind: 'repeat' }
+  | { kind: 'save' }
   | { kind: 'offset'; deltaMs: number };
 
 export type RoutedKey = KeyLike & { repeat?: boolean };
@@ -41,6 +42,8 @@ export function routeKey(k: RoutedKey, c: KeyContext): { action: KeyAction | nul
   }
   if (c.editable) return null;
   const hk = c.hotkeys;
+  if (c.cardOpen && matchHotkey(k, hk.save))
+    return { action: k.repeat ? null : { kind: 'save' }, swallow: true };
   if (matchHotkey(k, hk.togglePanel)) return { action: { kind: 'toggle-panel' }, swallow: true };
   if (!c.hasTrack) return null;
   if (matchHotkey(k, hk.explain)) return { action: k.repeat ? null : { kind: 'explain' }, swallow: true };

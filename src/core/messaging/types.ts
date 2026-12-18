@@ -1,3 +1,4 @@
+import type { ConnectionStatus, TestResult } from '../ai/connection';
 import type { ExplainMode, ExplainRequest, ExplainResult, ModelInfo, ProviderErrorCode } from '../ai/types';
 import type { PlayerState, RoutedKey } from '../player/key-router';
 import type { OsDownload, OsResult, OsSearchParams } from '../sources/opensubtitles';
@@ -12,11 +13,15 @@ export type BgRequest =
   | { type: 'library/save'; mediaKey: string; track: Track; mediaInfo: MediaInfo }
   | { type: 'library/update'; mediaKey: string; offsetMs?: number; mediaInfo?: MediaInfo }
   | { type: 'library/track-info'; trackId: string }
-  | { type: 'phrases/add'; phrase: Omit<SavedPhrase, 'id' | 'createdAt'> }
+  | { type: 'phrases/add'; phrase: Omit<SavedPhrase, 'id' | 'createdAt' | 'srs'> }
+  | { type: 'phrases/exprs' }
+  | { type: 'review/stats' }
   | { type: 'feedback'; cacheKey: string; value: 'up' | 'down' }
   | { type: 'open-options'; section?: 'settings' | 'phrases' }
   | { type: 'provider/status' }
-  | { type: 'provider/models' }
+  | { type: 'provider/models'; id?: string }
+  | { type: 'provider/test'; id: string; model?: string; activate?: boolean }
+  | { type: 'provider/oauth'; id: 'openrouter' }
   | { type: 'cache/stats' }
   | { type: 'cache/clear' }
   | { type: 'cache/export' }
@@ -49,12 +54,18 @@ export interface BgResponses {
   'library/update': null;
   'library/track-info': MediaInfo | null;
   'phrases/add': { id: number };
+  /** Normalised saved expressions, for marking them in subtitles. */
+  'phrases/exprs': string[];
+  'review/stats': { total: number; due: number };
   feedback: null;
   'open-options': null;
-  'provider/status': { configured: boolean; provider: string; model: string };
+  'provider/status': ConnectionStatus;
   /** Errors come back as data so the options page can show the right message. */
   'provider/models':
     { ok: true; models: ModelInfo[] } | { ok: false; code: ProviderErrorCode | 'unknown'; message: string };
+  'provider/test': TestResult;
+  /** Sign-in that returns a key; the key is stored by the background and never sent back. */
+  'provider/oauth': { ok: true } | { ok: false; code: 'cancelled' | 'failed'; message: string };
   'cache/stats': { entries: number; bytes: number };
   'cache/clear': null;
   'cache/export': CachedExplanation[];

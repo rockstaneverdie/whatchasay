@@ -26,7 +26,7 @@ const sources = join(root, '.output', `whatchasay-${version}-sources.zip`);
 const run = (cmd) => execSync(cmd, { cwd: root, stdio: 'inherit' });
 
 // Production build plus the source archive Mozilla's reviewers may ask for (the bundle is minified).
-run('pnpm zip');
+run('pnpm zip:firefox');
 run('pnpm web-ext:lint');
 run(
   `pnpm exec web-ext sign --source-dir .output/firefox-mv3 --artifacts-dir web-ext-artifacts ` +

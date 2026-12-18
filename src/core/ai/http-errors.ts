@@ -37,6 +37,13 @@ export async function errorFromResponse(res: Response): Promise<ProviderError> {
   if (s === 401 || s === 403 || (s === 400 && /api[ _-]?key/i.test(msg))) {
     return new ProviderError('bad-key', msg, s);
   }
+  if (s === 402) return new ProviderError('no-credits', msg, s);
+  if (
+    s === 404 ||
+    ((s === 400 || s === 422) && /model/i.test(msg) && /not|invalid|unknown|exist|support/i.test(msg))
+  ) {
+    return new ProviderError('bad-model', msg, s);
+  }
   if (s === 429) return new ProviderError('rate-limit', msg, s, retryAfter);
   if (s >= 500) return new ProviderError('server', msg, s, retryAfter);
   return new ProviderError('bad-response', msg, s);

@@ -1,13 +1,13 @@
 {
   "name": "whatchasay",
-  "description": "Language-learning companion for videos with subtitles",
+  "description": "Learn English from videos: subtitles you can click, explained by the AI you choose",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "wxt -b firefox --mv3",
-    "build": "wxt build -b firefox --mv3",
-    "zip": "wxt zip -b firefox --mv3",
+    "dev": "wxt -b chrome",
+    "build": "pnpm build:chrome && pnpm build:firefox",
+    "zip": "wxt zip -b chrome && wxt zip -b firefox --mv3",
     "sign": "node scripts/sign.mjs",
     "postinstall": "wxt prepare",
     "check": "svelte-check --tsconfig ./tsconfig.json",
@@ -21,7 +21,14 @@
     "fixtures:media": "node scripts/gen-fixture-media.mjs",
     "build:e2e": "wxt build -b firefox --mv3 --mode e2e",
     "e2e": "pnpm build:e2e && node scripts/e2e.mjs",
-    "eval": "tsx eval/run.ts"
+    "eval": "tsx eval/run.ts",
+    "dev:firefox": "wxt -b firefox --mv3",
+    "build:chrome": "wxt build -b chrome",
+    "build:firefox": "wxt build -b firefox --mv3",
+    "zip:chrome": "wxt zip -b chrome",
+    "zip:firefox": "wxt zip -b firefox --mv3",
+    "build:e2e:chrome": "wxt build -b chrome --mode e2e",
+    "e2e:chrome": "pnpm build:e2e:chrome && node scripts/e2e.mjs --chrome"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

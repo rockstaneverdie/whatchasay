@@ -1,16 +1,21 @@
+import { DEFAULT_PROVIDER, PROVIDERS } from '../ai/catalog';
 import { DEFAULT_HOTKEYS, type HotkeyAction } from '../player/hotkeys';
 
 export type Level = 'A2' | 'B1' | 'B2' | 'C1';
 export type OutLang = 'en-simple' | 'ru';
-export type ProviderId = 'gemini' | 'openai-compat';
+/** An id from `core/ai/catalog.ts`. */
+export type ProviderId = string;
 export type UiLang = 'ru' | 'en';
 export type Theme = 'auto' | 'dark' | 'light';
 
 /** Everything here is non-secret and may be read by content scripts. Keys live in `secrets.ts`. */
 export interface Settings {
+  /** The active provider. */
   provider: ProviderId;
-  gemini: { model: string };
-  openai: { baseUrl: string; model: string };
+  /** Chosen model per provider; empty means "pick automatically". */
+  models: Record<ProviderId, string>;
+  /** API roots the user changed (local servers, custom endpoint). */
+  baseUrls: Record<ProviderId, string>;
   level: Level;
   outLang: OutLang;
   contextBudgetTokens: number;
@@ -23,6 +28,8 @@ export interface Settings {
     /** Multiplier of the base font size. */
     fontScale: number;
     compact: 'auto' | 'on' | 'off';
+    /** What sits behind the subtitle text: readability on bright video. */
+    textBg: 'glass' | 'shadow' | 'solid';
   };
   theme: Theme;
   hotkeys: Record<HotkeyAction, string>;
@@ -43,15 +50,15 @@ export interface Settings {
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
 export const DEFAULT_SETTINGS: Settings = {
-  provider: 'gemini',
-  gemini: { model: DEFAULT_GEMINI_MODEL },
-  openai: { baseUrl: 'https://api.groq.com/openai/v1', model: '' },
+  provider: DEFAULT_PROVIDER,
+  models: {},
+  baseUrls: {},
   level: 'B1',
   outLang: 'ru',
   contextBudgetTokens: 40_000,
   contextWindowCues: 150,
   onlyPast: false,
-  panel: { side: 'right', widthPct: 34, fontScale: 1, compact: 'auto' },
+  panel: { side: 'right', widthPct: 34, fontScale: 1, compact: 'auto', textBg: 'glass' },
   theme: 'auto',
   hotkeys: { ...DEFAULT_HOTKEYS },
   uiLang: 'ru',
@@ -92,9 +99,44 @@ export function clampSettings(s: Settings): Settings {
   return s;
 }
 
+interface LegacySettings {
+  provider?: string;
+  gemini?: { model?: string };
+  openai?: { baseUrl?: string; model?: string };
+}
+
+const trimUrl = (u: string) => u.trim().replace(/\/+$/, '');
+
+/**
+ * Settings from versions before the provider catalog had `gemini.model` and an "openai-compat"
+ * provider with a base URL. Maps them onto catalog ids; pure, so content scripts can use it.
+ */
+export function migrateLegacySettings(raw: unknown): SettingsPatch | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const old = raw as Omit<SettingsPatch, 'provider'> & LegacySettings;
+  if (!old.gemini && !old.openai && old.provider !== 'openai-compat') return old as SettingsPatch;
+  const { gemini, openai, ...rest } = old;
+  const models: Record<string, string> = { ...(rest.models as Record<string, string> | undefined) };
+  const baseUrls: Record<string, string> = { ...(rest.baseUrls as Record<string, string> | undefined) };
+  if (gemini?.model) models.gemini = gemini.model;
+  let compatId: string | undefined;
+  const url = openai?.baseUrl ? trimUrl(openai.baseUrl) : '';
+  if (url) {
+    compatId = PROVIDERS.find((p) => p.baseUrl && trimUrl(p.baseUrl) === url)?.id;
+    if (!compatId) {
+      compatId = 'custom';
+      baseUrls.custom = url;
+    }
+    if (openai?.model) models[compatId] = openai.model;
+  }
+  const provider =
+    old.provider === 'openai-compat' ? (compatId ?? 'custom') : (old.provider ?? DEFAULT_PROVIDER);
+  return { ...rest, provider, models, baseUrls } as SettingsPatch;
+}
+
 export async function loadSettings(): Promise<Settings> {
-  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as SettingsPatch | undefined;
-  return clampSettings(mergeSettings(DEFAULT_SETTINGS, stored));
+  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY];
+  return clampSettings(mergeSettings(DEFAULT_SETTINGS, migrateLegacySettings(stored)));
 }
 
 export async function saveSettings(patch: SettingsPatch): Promise<Settings> {
@@ -106,7 +148,7 @@ export async function saveSettings(patch: SettingsPatch): Promise<Settings> {
 export function onSettingsChanged(cb: (s: Settings) => void): () => void {
   const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
     if (area !== 'local' || !changes[SETTINGS_KEY]) return;
-    cb(clampSettings(mergeSettings(DEFAULT_SETTINGS, changes[SETTINGS_KEY].newValue as SettingsPatch)));
+    cb(clampSettings(mergeSettings(DEFAULT_SETTINGS, migrateLegacySettings(changes[SETTINGS_KEY].newValue))));
   };
   browser.storage.onChanged.addListener(listener);
   return () => browser.storage.onChanged.removeListener(listener);

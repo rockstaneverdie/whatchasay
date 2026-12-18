@@ -44,10 +44,10 @@ describe('settings', () => {
   });
 
   it('keeps keys in storage.local only', async () => {
-    await saveSecrets({ geminiKey: 'AIza-test' });
-    expect(await loadSecrets()).toEqual({ geminiKey: 'AIza-test' });
+    await saveSecrets({ keys: { gemini: 'AIza-test' } });
+    expect(await loadSecrets()).toEqual({ keys: { gemini: 'AIza-test' } });
     expect(await fakeBrowser.storage.sync.get(null)).toEqual({});
-    await saveSecrets({ geminiKey: '' });
+    await saveSecrets({ keys: { gemini: '' } });
     expect(await loadSecrets()).toEqual({});
   });
 });

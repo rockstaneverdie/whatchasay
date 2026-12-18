@@ -3,6 +3,7 @@ import { getCached, putCached } from '../storage/cache';
 import { loadSecrets, type Secrets } from '../storage/secrets';
 import { loadSettings, type Settings } from '../storage/settings';
 import { cacheKey } from './cache-key';
+import { ensureModel } from './connection';
 import { createProvider, providerModel } from './providers';
 import { DEFAULT_RETRY, LatestOnlyRunner, withFirstTokenTimeout, withRetries } from './queue';
 import { ResponseParser } from './response-parser';
@@ -14,6 +15,8 @@ export interface ExplainDeps {
   loadSettings: () => Promise<Settings>;
   loadSecrets: () => Promise<Secrets>;
   createProvider: (s: Settings, k: Secrets) => Promise<Provider>;
+  /** Chooses a model for a provider that has none yet. */
+  ensureModel: (s: Settings) => Promise<Settings>;
   getCached: typeof getCached;
   putCached: typeof putCached;
   firstTokenMs: number;
@@ -24,6 +27,7 @@ const defaultDeps: ExplainDeps = {
   loadSettings,
   loadSecrets,
   createProvider,
+  ensureModel: (s) => ensureModel(s),
   getCached,
   putCached,
   firstTokenMs: FIRST_TOKEN_TIMEOUT_MS,
@@ -94,9 +98,8 @@ export class ExplainService {
     emit: (m: ExplainServerMsg) => void,
   ): Promise<void> {
     const d = this.deps;
-    const settings = await d.loadSettings();
+    let settings = await d.loadSettings();
     const key = await cacheKey(req, settings.provider);
-    const model = providerModel(settings);
 
     if (!force) {
       const hit = await d.getCached(key);
@@ -118,6 +121,8 @@ export class ExplainService {
       }
     }
 
+    settings = await d.ensureModel(settings);
+    const model = providerModel(settings);
     const provider = await d.createProvider(settings, await d.loadSecrets());
     emit({ type: 'meta', reqId: 0, cacheKey: key, cached: false, model });
 

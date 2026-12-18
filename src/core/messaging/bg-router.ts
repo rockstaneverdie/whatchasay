@@ -1,17 +1,30 @@
-import { createProvider, providerModel } from '../ai/providers';
+import { connectionStatus, listModelsFor, testConnection } from '../ai/connection';
+import { openRouterSignIn } from '../ai/oauth';
 import { ProviderError } from '../ai/types';
 import * as cache from '../storage/cache';
 import { getDb } from '../storage/idb';
 import * as library from '../storage/library';
 import { addPhrase } from '../storage/phrases';
+import { reviewStats, savedExpressions } from '../storage/review';
 import { osDownload, osLogin, osLogout, osSearch, osStatus } from '../sources/service';
 import { sniffer } from '../sources/sniffer';
-import { loadSecrets } from '../storage/secrets';
 import { loadSettings } from '../storage/settings';
 import { FrameRegistry } from './frames';
 import type { BgRequest, BgResponse, BgResponses, Wire } from './types';
 
 export const frames = new FrameRegistry();
+
+/** The toolbar icon shows how many phrases are due for review. */
+export async function updateBadge(): Promise<void> {
+  try {
+    const { due } = await reviewStats();
+    await browser.action.setBadgeText({ text: due > 0 ? String(Math.min(due, 99)) : '' });
+    await browser.action.setBadgeBackgroundColor({ color: '#ffe14a' });
+    await browser.action.setBadgeTextColor?.({ color: '#0d0d0e' });
+  } catch {
+    // No action API in tests.
+  }
+}
 
 // MV3 event pages are unloaded when idle; the registry survives in storage.session.
 let framesLoaded: Promise<void> | null = null;
@@ -50,7 +63,16 @@ export const handlers: Handlers = {
     return null;
   },
   'library/track-info': (m) => library.getTrackMediaInfo(m.trackId),
-  'phrases/add': async (m) => ({ id: await addPhrase(m.phrase) }),
+  'phrases/add': async (m) => {
+    const id = await addPhrase(m.phrase);
+    void updateBadge();
+    return { id };
+  },
+  'phrases/exprs': () => savedExpressions(),
+  'review/stats': async () => {
+    void updateBadge();
+    return reviewStats();
+  },
   feedback: async (m) => {
     // Kept locally only, for judging prompt quality; 👎 also retires the cached answer.
     await (await getDb()).put('feedback', { key: m.cacheKey, value: m.value, createdAt: Date.now() });
@@ -61,18 +83,12 @@ export const handlers: Handlers = {
     await browser.runtime.openOptionsPage();
     return null;
   },
-  'provider/status': async () => {
-    const [settings, secrets] = await Promise.all([loadSettings(), loadSecrets()]);
-    const configured =
-      settings.provider === 'gemini'
-        ? !!secrets.geminiKey
-        : !!settings.openai.baseUrl && !!settings.openai.model;
-    return { configured, provider: settings.provider, model: providerModel(settings) };
-  },
-  'provider/models': async () => {
+  'provider/status': () => connectionStatus(),
+  'provider/test': (m) => testConnection(m.id, { model: m.model, activate: m.activate }),
+  'provider/oauth': () => openRouterSignIn(),
+  'provider/models': async (m) => {
     try {
-      const provider = await createProvider(await loadSettings(), await loadSecrets());
-      return { ok: true, models: await provider.listModels() };
+      return { ok: true, models: await listModelsFor(m.id ?? (await loadSettings()).provider) };
     } catch (e) {
       const err = e instanceof ProviderError ? e : null;
       return { ok: false, code: err?.code ?? 'unknown', message: e instanceof Error ? e.message : String(e) };

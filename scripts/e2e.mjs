@@ -1,10 +1,12 @@
-// Drives the built extension in real Firefox via WebDriver (geckodriver is fetched by Selenium Manager).
-// Usage: pnpm e2e [scenario-prefix ...]   (builds the e2e variant first)
+// Drives the built extension in real Firefox or Chrome for Testing via WebDriver (drivers and Chrome for
+// Testing are fetched by Selenium Manager).
+// Usage: pnpm e2e [scenario-prefix ...]  ·  pnpm e2e:chrome [scenario-prefix ...]   (build the e2e variant first)
 // Screenshots and a JSON log go to .e2e/. Only localhost is contacted (fixtures + mock AI and OpenSubtitles servers).
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Builder, By, until } from 'selenium-webdriver';
+import chrome from 'selenium-webdriver/chrome.js';
 import firefox from 'selenium-webdriver/firefox.js';
 import { startMockAi } from './mock-ai.mjs';
 import { startMockOs } from './mock-opensubtitles.mjs';
@@ -16,39 +18,62 @@ import { scenarios as localScenarios } from './e2e-scenarios.mjs';
 const scenarios = { ...localScenarios, ...m4bScenarios, ...liveScenarios };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(root, '.e2e');
+const outDir = join(root, '.e2e', process.argv.includes('--chrome') ? 'chrome' : 'firefox');
 mkdirSync(outDir, { recursive: true });
 
 // The e2e build (--mode e2e) adds test hooks and localhost host permission; see src/utils/e2e-hooks.ts.
-const addonDir = join(root, '.output', 'firefox-mv3-e2e');
-if (!existsSync(addonDir)) throw new Error('no .output/firefox-mv3-e2e – run `pnpm build:e2e` first');
+const CHROME = process.argv.includes('--chrome');
+const addonDir = join(root, '.output', CHROME ? 'chrome-mv3-e2e' : 'firefox-mv3-e2e');
+if (!existsSync(addonDir))
+  throw new Error(`no ${addonDir} – run pnpm build:e2e${CHROME ? ':chrome' : ''} first`);
 if (!existsSync(join(root, 'test/fixtures/media/tone.wav'))) {
   throw new Error('media fixtures missing – run `pnpm fixtures:media` first');
 }
 
 const ADDON_ID = 'whatchasay@rocksta.dev';
 const ADDON_UUID = '5b7e1d2a-0c3f-4e8a-9d61-2f4a7c9e0b13';
+// Follows from the E2E-only manifest key in wxt.config.ts.
+const CHROME_ID = 'pbdompapeknpmaacigigpaahaocjpjfh';
 const PORT = 5555;
 const server = await serve(PORT);
 const ai = await startMockAi(5556);
 const os = await startMockOs(5557);
 
-const options = new firefox.Options()
-  .setBinary(process.env.FIREFOX_BIN ?? 'C:\\Program Files\\Mozilla Firefox\\firefox.exe')
-  .windowSize({ width: 1400, height: 1000 })
-  .setPreference('media.autoplay.default', 0)
-  .setPreference('media.autoplay.blocking_policy', 0)
-  // A known moz-extension:// origin for the options page.
-  .setPreference('extensions.webextensions.uuids', JSON.stringify({ [ADDON_ID]: ADDON_UUID }))
-  // Grant optional host permissions without the doorhanger (only in this test profile).
-  .setPreference('extensions.webextOptionalPermissionPrompts', false);
-if (process.env.HEADLESS) options.addArguments('-headless');
+async function startDriver() {
+  if (CHROME) {
+    // Branded Chrome ignores --load-extension since 137; Chrome for Testing still honours it.
+    const options = new chrome.Options()
+      .setBrowserVersion(process.env.CHROME_VERSION ?? 'stable')
+      .addArguments(
+        `--load-extension=${addonDir}`,
+        `--disable-extensions-except=${addonDir}`,
+        '--autoplay-policy=no-user-gesture-required',
+        '--window-size=1400,1000',
+        ...(process.env.HEADLESS ? ['--headless=new'] : []),
+      );
+    return new Builder().forBrowser('chrome').setChromeOptions(options).build();
+  }
+  const options = new firefox.Options()
+    .setBinary(process.env.FIREFOX_BIN ?? 'C:\\Program Files\\Mozilla Firefox\\firefox.exe')
+    .windowSize({ width: 1400, height: 1000 })
+    .setPreference('media.autoplay.default', 0)
+    .setPreference('media.autoplay.blocking_policy', 0)
+    // A known moz-extension:// origin for the options page.
+    .setPreference('extensions.webextensions.uuids', JSON.stringify({ [ADDON_ID]: ADDON_UUID }))
+    // Grant optional host permissions without the doorhanger (only in this test profile).
+    .setPreference('extensions.webextOptionalPermissionPrompts', false);
+  if (process.env.HEADLESS) options.addArguments('-headless');
 
-const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).build();
+  const driver = await new Builder().forBrowser('firefox').setFirefoxOptions(options).build();
+  await driver.installAddon(addonDir, true);
+  return driver;
+}
+
+const driver = await startDriver();
 const results = [];
 try {
-  await driver.installAddon(addonDir, true);
   const ctx = {
+    browser: CHROME ? 'chrome' : 'firefox',
     driver,
     By,
     until,
@@ -56,7 +81,7 @@ try {
     ai,
     os,
     base: `http://localhost:${PORT}`,
-    ext: `moz-extension://${ADDON_UUID}`,
+    ext: CHROME ? `chrome-extension://${CHROME_ID}` : `moz-extension://${ADDON_UUID}`,
     async shot(name) {
       const png = await driver.takeScreenshot();
       const file = join(outDir, `${name}.png`);
@@ -65,7 +90,7 @@ try {
     },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   };
-  const wanted = process.argv.slice(2);
+  const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   for (const [name, run] of Object.entries(scenarios)) {
     // live-* scenarios hit real websites; they only run when asked for by name.
     if (name.startsWith('live-') && !wanted.some((w) => name.startsWith(w) && w.startsWith('live'))) continue;
