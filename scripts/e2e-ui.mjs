@@ -280,10 +280,10 @@ uiScenarios['ui-brand-preview'] = async (ctx) => {
   const { driver } = ctx;
   const { readFileSync, writeFileSync } = await import('node:fs');
   const logo = (c) =>
-    readFileSync(`${ctx.root}/brand/logo-horizontal-${c}.svg`, 'utf8').replace(
-      /width="\d+" height="\d+"/,
-      'style="height:56px;width:auto;max-width:100%"',
-    );
+    readFileSync(
+      `${ctx.root}/brand/logo-horizontal-${c === 'black' ? 'color' : 'color-dark'}.svg`,
+      'utf8',
+    ).replace(/width="\d+" height="\d+"/, 'style="height:56px;width:auto;max-width:100%"');
   await driver.get(`${ctx.ext}/welcome.html`);
   await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
     width: 1400,

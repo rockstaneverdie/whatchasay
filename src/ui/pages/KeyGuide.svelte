@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import type { ProviderDef } from '../../core/ai/catalog';
   import type { PageKey } from '../../i18n/pages';
-  import { WORDMARK } from '../brand/wordmark';
+  import Logo from '../brand/Logo.svelte';
   import ProviderTile from './ProviderTile.svelte';
 
   /**
@@ -148,9 +148,7 @@
             </div>
           {:else}
             <div class="panel ours">
-              <svg class="word" viewBox="0 0 {WORDMARK.width} {WORDMARK.height}"
-                ><path d={WORDMARK.d} fill="currentColor" /></svg
-              >
+              <Logo class="word" />
               <span class="label">{t('guide.paste')}</span>
               <span class="input"><span class="typed">{sample}</span></span>
               <span class="ok">✓ {t('w.ai.connected')}</span>
@@ -402,7 +400,7 @@
     width: 60%;
   }
 
-  .word {
+  .ours :global(.word) {
     height: 3.6cqw;
     width: auto;
     color: var(--text);

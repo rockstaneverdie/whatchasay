@@ -5,7 +5,7 @@
   import { sendBg, type BgResponses, type TabRequest, type TabStatus } from '../../core/messaging/types';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
-  import { WORDMARK } from '../../ui/brand/wordmark';
+  import Logo from '../../ui/brand/Logo.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
@@ -92,9 +92,7 @@
 <main>
   <header>
     <span class="brand">
-      <svg class="word" viewBox="0 0 {WORDMARK.width} {WORDMARK.height}" aria-hidden="true"
-        ><path d={WORDMARK.d} fill="currentColor" /></svg
-      >
+      <Logo class="word" />
     </span>
     <a
       class="icon"
@@ -230,7 +228,7 @@
     margin-left: -4px;
   }
 
-  .word {
+  .brand :global(.word) {
     height: 20px;
     width: auto;
   }

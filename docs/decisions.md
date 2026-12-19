@@ -504,3 +504,18 @@ context); think about "Tell me more"; export word, meaning and translation to An
   mode), and skips phrases already in the deck. "Download a file for Anki" writes a tab-separated
   file whose header lines (Anki 2.1.55+) set the deck, the Basic note type, HTML and tags, so File →
   Import needs no field mapping; its cards carry inline styles. CSV stays as a small extra button.
+
+## D-032 — One question mark in the logo
+
+2026-12-19. Owner request: move the mascot's face after "WhatchaSay" and drop the "?" so the logo
+does not show two question marks.
+
+- The wordmark is "WhatchaSay" (no "?"), followed by the mascot's face in its "?" pose; its curled
+  brow and the eye below it are the name's only question mark.
+- Set right next to the word at letter size, the face read as punctuation ("-.?"). It is now 1.25×
+  the cap height, set apart by about a third of it, with the eyes just above the baseline, and drawn
+  in raspberry in colour versions, so it reads as a face. One-colour files keep it in the text
+  colour.
+- `Logo.svelte` is used everywhere the name appears (welcome, settings, popup, the key guide);
+  `brand/logo-horizontal-color*.svg` are the main files, `-black`/`-white` the one-colour ones.
+  The unused animated wordmark component was removed.
