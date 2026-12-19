@@ -40,6 +40,11 @@ Spec: [docs/TZ.md](docs/TZ.md) · decisions: [docs/decisions.md](docs/decisions.
 
 ## Trying it
 
+**Fastest: `pnpm try`.** Opens Chrome for Testing with a brand-new profile and the extension installed, as
+a first-time user gets it (the welcome page opens by itself), plus a page of test videos at
+http://localhost:5555/try.html and a mock AI at http://localhost:5556/v1 (models `ok`, `scene`) for testing without
+a key. Every run starts clean; `pnpm try --keep` keeps the profile in `.try-profile`. Close the window to stop.
+
 **Chrome:** `pnpm build:chrome`, open `chrome://extensions`, turn on Developer mode, **Load unpacked** →
 `.output/chrome-mv3`. The welcome page opens by itself.
 

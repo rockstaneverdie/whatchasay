@@ -2,6 +2,12 @@
 // moz-extension:// pages (D-008), so these run only with `pnpm e2e:chrome`. The AI is the local mock.
 const MOCK = 'http://localhost:5556/v1';
 
+/** Puts the side layout back on the fixture page via the e2e hook (extension storage is not reachable there). */
+async function setStorageOnPage(ctx) {
+  const { e2eCall } = await import('./e2e-scenarios.mjs');
+  await e2eCall(ctx, 'settings', { panel: { layout: 'side' } });
+}
+
 /** Sets storage keys; `settings` is merged one level deep, like saveSettings does. */
 async function setStorage(ctx, values) {
   await ctx.driver.executeAsyncScript(
@@ -109,7 +115,7 @@ export const uiScenarios = {
     await themed(ctx, 'popup', 'light');
     await themed(ctx, 'popup', 'dark');
     await driver.manage().window().setRect({ width: 1400, height: 1000 });
-    await setStorage(ctx, { settings: { theme: 'auto' } });
+    await setStorage(ctx, { settings: { theme: 'auto', panel: { layout: 'side' } } });
     return { shots: 6 };
   },
 };
@@ -142,7 +148,11 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   // 1. A video page: subtitles beside the video, a word explained.
   await metrics(true);
   await setModel(ctx, 'scene');
+  // Loaded in the side layout (setupSample counts panel lines), then shown as the default bottom subtitles.
+  await setStorageOnPage(ctx);
   await setupSample(ctx);
+  const { e2eCall } = await import('./e2e-scenarios.mjs');
+  await e2eCall(ctx, 'settings', { panel: { layout: 'bottom' } });
   // The fixture's own test controls stay out of the picture; the player fills the frame.
   await driver.executeScript(`
     document.querySelector('.links').style.display = 'none';
@@ -154,7 +164,11 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
     const v = document.querySelector('video'); v.pause(); v.currentTime = 18.5;
   `);
   await ctx.sleep(900);
-  const words = await shadowFindAll(ctx, '.panel .line.active .w');
+  await driver.wait(
+    async () => driver.executeScript("return !!document.querySelector('subtext-overlay').shadowRoot.querySelector('.subs .w')"),
+    5000,
+  );
+  const words = await shadowFindAll(ctx, '.subs .w');
   await driver.actions().move({ origin: words[3] }).click().perform();
   await waitCard(ctx, (c) => c.status === 'done', 'card', 8000);
   await ctx.sleep(400);
@@ -207,7 +221,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await save('4-review');
 
   await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
-  await setStorage(ctx, { settings: { theme: 'auto' } });
+  await setStorage(ctx, { settings: { theme: 'auto', panel: { layout: 'side' } } });
   return { dir };
 };
 

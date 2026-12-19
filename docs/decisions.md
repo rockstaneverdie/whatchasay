@@ -297,3 +297,31 @@ Got it 1 d → 3 d → × ease, Easy 4 d / × ease × 1.3; ease ≥ 1.3, interva
 at once so the first review can follow the episode. The toolbar badge shows the due count.
 Saved phrases keep a link to the scene: YouTube's `t=`, elsewhere `#wsay-t=<s>`, which the content
 script turns into a seek once per document.
+
+## D-025 Design 2: one mascot, Nunito, raspberry, real logos, bottom subtitles (2026-12-19)
+
+The owner rejected the first 2.0 look. What changed and why:
+
+- **Mascot.** The resting face is symmetric (two brows, two dots); curling the right brow into "?"
+  is one state, the logo is that state frozen. Seven moods are four cubic strokes each, so any mood
+  morphs into any other (`ui/brand/mascot-shapes.ts`, `morph.ts`, `Mascot.svelte`). **One animated
+  mascot per screen, at most two faces in view** (owner's rule): welcome has a single mascot that
+  reacts to every step; the overlay's only mascot is the launcher; logos elsewhere are static.
+- **Type and colour.** Nunito (OFL, bundled woff2) everywhere, the wordmark in Nunito ExtraBold as
+  outlines (`scripts/gen-brand.mjs`). Accent raspberry #FF3D71 with dark text on it (white fails AA
+  for small text). The overlay registers the font on the page under a unique name with the FontFace
+  API; `fonts/*.woff2` are web-accessible (`use_dynamic_url` in Chrome). On a site whose CSP blocks it,
+  the overlay falls back to system fonts.
+- **Provider logos** come from Lobe Icons (`@lobehub/icons-static-svg`, MIT), generated into
+  `ProviderLogo.svelte` so mono logos follow the theme. They are used only to name the provider.
+- **Subtitles.** The default layout is now bottom centre, like ordinary subtitles, on soft boxes that
+  hug the words; hover underlines, click or select explains. The side panel remains an option. The
+  per-word karaoke fill is gone: interpolated timing never matched real speech. While our subtitles
+  show, the page's showing caption tracks are set to hidden and restored afterwards
+  (`panel.hideSiteCaptions`, default on). E2E builds default to the side layout because most
+  scenarios were written for it; `m5-bottom-subtitles` covers the new default.
+- **Logo frame.** The frame now includes half the stroke and the dots' radius (x 24…104, y 22…86),
+  so the top of the "?" is no longer cut.
+- **Test bench.** `pnpm try` opens Chrome for Testing (a normal browser, not WebDriver) with a fresh
+  profile and the production build, serves `test/fixtures/try.html` with test videos and runs the mock
+  AI, so a first-time user's path can be tried by hand.

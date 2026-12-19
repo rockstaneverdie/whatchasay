@@ -129,7 +129,7 @@ export const scenarios = {
     await ctx.shot('m1-playing');
     if (mismatches > 0) throw new Error(`${mismatches} out-of-sync samples: ${JSON.stringify(samples)}`);
 
-    // Word fill progresses within the active line (paused mid-cue, so the check never lands in a gap).
+    // Since D-025 words are plain: no per-word fill that could disagree with the speech.
     await ctx.driver.executeScript(
       `const v = document.querySelector('video'); v.pause(); v.currentTime = 8.2;`,
     );
@@ -138,9 +138,7 @@ export const scenarios = {
       const root = document.querySelector('${HOST}').shadowRoot;
       return [...root.querySelectorAll('.line.active .w')].map((w) => w.style.getPropertyValue('--p'));
     `);
-    const filled = words.map(Number);
-    if (!filled.some((p) => p > 0) || !filled.some((p) => p < 1))
-      throw new Error(`no partial word fill: ${words}`);
+    if (words.length === 0 || words.some(Boolean)) throw new Error(`unexpected word fill: ${words}`);
 
     // Seek: the panel updates within a frame.
     const seek = await ctx.driver.executeAsyncScript(`
