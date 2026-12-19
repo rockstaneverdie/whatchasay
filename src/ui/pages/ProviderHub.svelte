@@ -179,6 +179,7 @@
       'no-permission': 'conn.err.no-permission',
       timeout: 'conn.err.timeout',
       blocked: 'conn.err.blocked',
+      server: 'conn.err.server',
     };
     const k = known[r.code];
     return k ? t(k) : t('conn.err.other', { msg: r.message || r.code });
@@ -381,10 +382,12 @@
               {#if currentCheck.state === 'ok' && currentCheck.result?.ok}
                 <span class="tag mark">✓ {t('hub.ok')}</span>
                 <span class="muted"
-                  >{t('hub.okDetail', {
-                    model: currentCheck.result.model,
-                    s: seconds(currentCheck.result.latencyMs),
-                  })}</span
+                  >{currentCheck.result.degraded
+                    ? t('hub.degraded')
+                    : t('hub.okDetail', {
+                        model: currentCheck.result.model,
+                        s: seconds(currentCheck.result.latencyMs),
+                      })}</span
                 >
               {:else if currentCheck.state === 'error' && currentCheck.result && !currentCheck.result.ok}
                 <span class="err">{errorText(current, currentCheck.result)}</span>

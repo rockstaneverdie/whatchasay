@@ -1,6 +1,6 @@
 import { keyFor, loadSecrets, type Secrets } from '../storage/secrets';
 import { loadSettings, saveSettings, type Settings } from '../storage/settings';
-import { getProvider, pickModel, PROVIDERS, sortModels } from './catalog';
+import { candidateModels, getProvider, pickModel, PROVIDERS, sortModels } from './catalog';
 import { createProvider, providerModel } from './providers';
 import { ProviderError, type ExplainRequest, type ModelInfo, type ProviderErrorCode } from './types';
 
@@ -33,7 +33,19 @@ export async function connectionStatus(): Promise<ConnectionStatus> {
 }
 
 export type TestResult =
-  | { ok: true; model: string; models: ModelInfo[]; latencyMs: number }
+  | {
+      ok: true;
+      model: string;
+      models: ModelInfo[];
+      latencyMs: number;
+      /** Models that answered "overloaded" before this one worked (the key itself is fine). */
+      busy?: string[];
+      /**
+       * The key is valid (the model list came back) but every model was overloaded or silent. The
+       * provider is connected anyway; explanations try the models in turn.
+       */
+      degraded?: boolean;
+    }
   | {
       ok: false;
       code: ProviderErrorCode | 'unknown';
@@ -56,7 +68,8 @@ export const PING_REQUEST: ExplainRequest = {
   onlyPast: false,
 };
 
-const PING_TIMEOUT_MS = 30_000;
+/** Per model; overloaded free tiers sometimes never answer, so the check moves on. */
+const PING_TIMEOUT_MS = 12_000;
 
 function asFailure(e: unknown, models?: ModelInfo[]): TestResult {
   const err = e instanceof ProviderError ? e : null;
@@ -99,28 +112,76 @@ export async function testConnection(
   const settings = await loadSettings();
   const wanted = opts.model ?? providerModel(settings, id);
   const ids = models.map((m) => m.id);
-  const model = wanted && (ids.length === 0 || ids.includes(wanted)) ? wanted : pickModel(def, ids);
-  if (!model) return { ok: false, code: 'bad-model', message: 'the server lists no text models', models };
+  // The chosen model first, then the preferred ones: free tiers are sometimes overloaded for one
+  // model while another answers at once.
+  const queue = [
+    ...(wanted && (ids.length === 0 || ids.includes(wanted)) ? [wanted] : []),
+    ...candidateModels(def, ids).filter((m) => m !== wanted),
+  ].slice(0, opts.model ? 1 : 4);
+  if (queue.length === 0)
+    return { ok: false, code: 'bad-model', message: 'the server lists no text models', models };
 
+  const secrets = await loadSecrets();
+  const busy: string[] = [];
+  let last: TestResult | null = null;
+  for (const model of queue) {
+    const res = await ping(settings, secrets, id, model);
+    if (res.ok) {
+      const fallbacks = queue.filter((m) => m !== model);
+      await saveSettings({
+        models: { [id]: model },
+        fallbackModels: { [id]: fallbacks },
+        ...(opts.activate ? { provider: id } : {}),
+      });
+      return { ok: true, model, models, latencyMs: res.latencyMs, ...(busy.length ? { busy } : {}) };
+    }
+    last = { ...asFailure(res.error, models) };
+    // A bad key, no network or no permission will not get better with another model.
+    if (
+      !['server', 'rate-limit', 'bad-model', 'timeout', 'empty', 'no-credits', 'blocked'].includes(res.code)
+    )
+      break;
+    busy.push(model);
+  }
+  // The key works (models were listed) and only capacity is missing: connect with all of them as
+  // fallbacks rather than turning a valid key away.
+  if (
+    last &&
+    !last.ok &&
+    ['server', 'rate-limit', 'timeout'].includes(last.code) &&
+    busy.length === queue.length
+  ) {
+    await saveSettings({
+      models: { [id]: queue[0]! },
+      fallbackModels: { [id]: queue.slice(1) },
+      ...(opts.activate ? { provider: id } : {}),
+    });
+    return { ok: true, model: queue[0]!, models, latencyMs: 0, busy, degraded: true };
+  }
+  return last ?? { ok: false, code: 'unknown', message: 'no model answered', models };
+}
+
+async function ping(
+  settings: Settings,
+  secrets: Secrets,
+  id: string,
+  model: string,
+): Promise<{ ok: true; latencyMs: number } | { ok: false; code: string; error: unknown }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(new ProviderError('timeout', 'no answer')), PING_TIMEOUT_MS);
   const t0 = performance.now();
-  let latencyMs = 0;
   try {
-    const provider = await createProvider(settings, await loadSecrets(), { id, model });
+    const provider = await createProvider(settings, secrets, { id, model });
     for await (const chunk of provider.explain(PING_REQUEST, ctrl.signal)) {
-      if (!chunk) continue;
-      latencyMs = Math.round(performance.now() - t0);
-      break;
+      if (chunk) return { ok: true, latencyMs: Math.round(performance.now() - t0) };
     }
+    return { ok: false, code: 'empty', error: new ProviderError('empty', 'no text') };
   } catch (e) {
-    return asFailure(e, models);
+    return { ok: false, code: e instanceof ProviderError ? e.code : 'unknown', error: e };
   } finally {
     clearTimeout(timer);
     ctrl.abort();
   }
-  await saveSettings({ models: { [id]: model }, ...(opts.activate ? { provider: id } : {}) });
-  return { ok: true, model, models, latencyMs };
 }
 
 /** Before the first explanation of a provider whose model was never chosen: pick one now. */

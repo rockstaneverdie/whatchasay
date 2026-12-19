@@ -53,8 +53,9 @@ export const PROVIDERS: readonly ProviderDef[] = [
     signupUrl: 'https://aistudio.google.com/',
     keyUrl: 'https://aistudio.google.com/apikey',
     needsKey: true,
-    keyPattern: /^AIza[0-9A-Za-z_-]{30,}$/,
-    keyPlaceholder: 'AIza…',
+    // Classic keys start with AIza; AI Studio also issues keys starting with AQ. (seen 2026-12).
+    keyPattern: /^(?:AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_.-]{20,})$/,
+    keyPlaceholder: 'AIza… / AQ.…',
     badge: 'free',
     recommended: true,
     preferredModels: [
@@ -62,7 +63,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
       'gemini-3.7-flash',
       /^gemini-[\d.]+-flash$/,
       'gemini-flash-latest',
-      /flash/,
+      /^gemini-[\d.]+-flash-lite$/,
     ],
     hideModel: NOT_TEXT,
     blurb: {
@@ -321,6 +322,25 @@ export function pickModel(def: ProviderDef, ids: string[]): string {
     if (hits.length) return hits[0]!;
   }
   return usable[0] ?? '';
+}
+
+/**
+ * Models to try in order when checking a connection or when the chosen one is overloaded: the
+ * preferred ones first (newest version first), at most `n`.
+ */
+export function candidateModels(def: ProviderDef, ids: string[], n = 4): string[] {
+  const usable = visibleModels(def, ids);
+  const out: string[] = [];
+  for (const pref of def.preferredModels) {
+    const hits =
+      typeof pref === 'string'
+        ? usable.filter((id) => id === pref)
+        : usable.filter((id) => pref.test(id)).sort(newerFirst);
+    for (const h of hits) if (!out.includes(h)) out.push(h);
+    if (out.length >= n) break;
+  }
+  if (out.length === 0 && usable[0]) out.push(usable[0]);
+  return out.slice(0, n);
 }
 
 /** Recommended models first, then the rest alphabetically. */

@@ -14,6 +14,8 @@ export interface Settings {
   provider: ProviderId;
   /** Chosen model per provider; empty means "pick automatically". */
   models: Record<ProviderId, string>;
+  /** Models to try, in order, when the chosen one is overloaded (filled by the connection check). */
+  fallbackModels: Record<ProviderId, string[]>;
   /** API roots the user changed (local servers, custom endpoint). */
   baseUrls: Record<ProviderId, string>;
   level: Level;
@@ -66,6 +68,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_SETTINGS: Settings = {
   provider: DEFAULT_PROVIDER,
   models: {},
+  fallbackModels: {},
   baseUrls: {},
   level: 'B1',
   outLang: 'ru',

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExplainService, type ExplainDeps } from '../../src/core/ai/explain-service';
 import { ProviderError, type ExplainRequest, type Provider } from '../../src/core/ai/types';
 import type { ExplainServerMsg } from '../../src/core/messaging/types';
-import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS } from '../../src/core/storage/settings';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS, type Settings } from '../../src/core/storage/settings';
 
 const req: ExplainRequest = {
   media: {},
@@ -21,7 +21,10 @@ function provider(gen: (signal: AbortSignal) => AsyncGenerator<string>): Provide
   return { id: 'gemini', explain: (_r, s) => gen(s), listModels: async () => [] };
 }
 
-function deps(p: Provider | (() => Promise<Provider>), over: Partial<ExplainDeps> = {}): ExplainDeps {
+function deps(
+  p: Provider | ((s: Settings) => Promise<Provider>),
+  over: Partial<ExplainDeps> = {},
+): ExplainDeps {
   return {
     loadSettings: async () => ({
       ...structuredClone(DEFAULT_SETTINGS),
@@ -153,5 +156,27 @@ describe('ExplainService', () => {
       }),
     );
     expect((await run(new ExplainService(d))).at(-1)).toMatchObject({ type: 'error', code: 'empty' });
+  });
+});
+
+describe('ExplainService model fallback', () => {
+  it('hands an overloaded model over to the next one the check found', async () => {
+    const used: string[] = [];
+    const d = deps(async (s: Settings) => {
+      const model = s.models[s.provider]!;
+      used.push(model);
+      return provider(async function* () {
+        if (model === 'busy-model') throw new ProviderError('server', 'high demand', 503);
+        yield 'Ответ.\n@@TYPE: idiom\n@@CONFIDENCE: high';
+      });
+    });
+    d.loadSettings = async () => ({
+      ...structuredClone(DEFAULT_SETTINGS),
+      models: { gemini: 'busy-model' },
+      fallbackModels: { gemini: ['spare-model'] },
+    });
+    const msgs = await run(new ExplainService(d));
+    expect(used).toEqual(['busy-model', 'spare-model']);
+    expect(msgs.at(-1)?.type).toBe('done');
   });
 });

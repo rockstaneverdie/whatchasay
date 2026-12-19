@@ -122,36 +122,59 @@ export class ExplainService {
     }
 
     settings = await d.ensureModel(settings);
-    const model = providerModel(settings);
-    const provider = await d.createProvider(settings, await d.loadSecrets());
-    emit({ type: 'meta', reqId: 0, cacheKey: key, cached: false, model });
-
-    const parser = new ResponseParser();
+    const chosen = providerModel(settings);
+    // An overloaded model (free tiers) hands over to the next one the connection check found.
+    const queue = [
+      chosen,
+      ...(settings.fallbackModels[settings.provider] ?? []).filter((m) => m && m !== chosen),
+    ];
+    const secrets = await d.loadSecrets();
+    let model = chosen;
+    let parser = new ResponseParser();
     let streamed = false;
-    await withRetries(
-      async () => {
-        try {
-          for await (const chunk of withFirstTokenTimeout(
-            (s) => provider.explain(req, s),
+    for (let i = 0; i < queue.length; i++) {
+      model = queue[i]!;
+      const last = i === queue.length - 1;
+      const provider = await d.createProvider(
+        { ...settings, models: { ...settings.models, [settings.provider]: model } },
+        secrets,
+      );
+      if (i === 0) emit({ type: 'meta', reqId: 0, cacheKey: key, cached: false, model });
+      parser = new ResponseParser();
+      try {
+        await withRetries(
+          async () => {
+            try {
+              for await (const chunk of withFirstTokenTimeout(
+                (s) => provider.explain(req, s),
+                signal,
+                d.firstTokenMs,
+              )) {
+                streamed = true;
+                const visible = parser.push(chunk);
+                if (visible) emit({ type: 'chunk', reqId: 0, text: visible });
+              }
+            } catch (err) {
+              // Retries happen only before anything was shown; once text streams, errors surface.
+              if (streamed && err instanceof ProviderError) err.final = true;
+              throw err;
+            }
+          },
+          {
+            ...d.retry,
+            // With another model waiting, move on quickly instead of backing off.
+            retries: last ? d.retry.retries : 0,
             signal,
-            d.firstTokenMs,
-          )) {
-            streamed = true;
-            const visible = parser.push(chunk);
-            if (visible) emit({ type: 'chunk', reqId: 0, text: visible });
-          }
-        } catch (e) {
-          // Retries happen only before anything was shown; once text streams, errors surface.
-          if (streamed && e instanceof ProviderError) e.final = true;
-          throw e;
-        }
-      },
-      {
-        ...d.retry,
-        signal,
-        onRetry: (attempt, delayMs) => emit({ type: 'retrying', reqId: 0, attempt, delayMs }),
-      },
-    );
+            onRetry: (attempt, delayMs) => emit({ type: 'retrying', reqId: 0, attempt, delayMs }),
+          },
+        );
+        break;
+      } catch (err) {
+        const overloaded =
+          err instanceof ProviderError && !streamed && (err.code === 'server' || err.code === 'rate-limit');
+        if (!overloaded || last || signal.aborted) throw err;
+      }
+    }
     if (signal.aborted) return;
 
     const result = parser.finish();

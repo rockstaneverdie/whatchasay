@@ -176,6 +176,11 @@ const ru = {
     'Сервер отказал расширению. Перезапустите Ollama с переменной окружения OLLAMA_ORIGINS=*',
   'conn.err.no-permission': 'Нужно разрешение на доступ к адресу сервера.',
   'conn.err.timeout': 'Нет ответа 30 секунд. Попробуйте ещё раз или выберите модель побыстрее.',
+  'conn.err.server':
+    'Нейросеть сейчас перегружена — так бывает на бесплатном тарифе. Ключ рабочий, попробуйте ещё раз через минуту.',
+  'hub.busy': '({model} была перегружена, подключили другую модель)',
+  'hub.degraded':
+    'Ключ рабочий. Но нейросеть сейчас перегружена — первые объяснения могут прийти с задержкой.',
   'conn.err.blocked': 'Провайдер отказался отвечать на проверочный запрос. Попробуйте другую модель.',
   'conn.err.other': 'Не получилось: {msg}',
   'wel.title': 'Смотрите на английском. Непонятное — по клику.',
@@ -433,6 +438,10 @@ const en: Record<Key, string> = {
   'conn.err.local403': 'The server refused the extension. Restart Ollama with OLLAMA_ORIGINS=* set.',
   'conn.err.no-permission': 'Access to the server address has to be allowed.',
   'conn.err.timeout': 'No answer for 30 seconds. Try again or pick a faster model.',
+  'conn.err.server':
+    'The AI is overloaded right now, which happens on free plans. The key works; try again in a minute.',
+  'hub.busy': '({model} was overloaded, so another model is connected)',
+  'hub.degraded': 'The key works. The AI is overloaded right now, so the first explanations may be slow.',
   'conn.err.blocked': 'The provider declined the test request. Try another model.',
   'conn.err.other': 'Failed: {msg}',
   'wel.title': 'Watch in English. Click what you miss.',

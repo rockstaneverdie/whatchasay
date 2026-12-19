@@ -30,7 +30,8 @@
   let showOthers = $state(false);
 
   const t = (k: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, k, params);
-  const connected = $derived(!!status?.configured);
+  // A saved model means a check succeeded; a stored key alone proves nothing.
+  const connected = $derived(!!status?.configured && !!status?.model);
   let hubState = $state<'idle' | 'checking' | 'ok' | 'error'>('idle');
   let demoState = $state<'idle' | 'loading' | 'done' | 'saved' | 'error'>('idle');
 
@@ -97,6 +98,8 @@
       network: 'conn.err.network',
       timeout: 'conn.err.timeout',
       'bad-model': 'conn.err.bad-model',
+      server: 'conn.err.server',
+      'no-key': 'conn.err.no-key',
     };
     return map[r.code] ? t(map[r.code]!) : t('conn.err.other', { msg: r.message || r.code });
   }
@@ -198,7 +201,12 @@
                     <p class="result" role="status" aria-live="polite">
                       {#if check?.ok}
                         <span class="tag">✓ {t('hub.ok')}</span>
-                        {t('hub.okDetail', { model: check.model, s: secs(check.latencyMs) })}
+                        {check.degraded
+                          ? t('hub.degraded')
+                          : t('hub.okDetail', { model: check.model, s: secs(check.latencyMs) })}
+                        {#if check.busy?.length && !check.degraded}<span class="muted"
+                            >{t('hub.busy', { model: check.busy[0]! })}</span
+                          >{/if}
                       {:else if check && !check.ok}
                         <span class="err">{geminiError(check)}</span>
                       {/if}
