@@ -44,6 +44,11 @@ export default ts.config(
     rules: { 'no-restricted-properties': 'off' },
   },
   {
+    // The GIF stage (brand/motion) draws only its own fixed strings, never outside data.
+    files: ['brand/motion/**'],
+    rules: { 'no-restricted-properties': 'off' },
+  },
+  {
     // Auto-imported by WXT.
     languageOptions: {
       globals: {

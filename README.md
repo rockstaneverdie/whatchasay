@@ -1,5 +1,9 @@
 # WhatchaSay?
 
+**English** | [Русский](README.ru.md)
+
+![Click a word in the subtitles: the video pauses and a card explains what it means in this scene](docs/media/hero-en.gif)
+
 Chrome and Firefox extension for learning English from films, series and YouTube. Subtitles sit at the bottom of any
 HTML5 `<video>` like ordinary ones; click a word or a line (or select a fragment) and the video pauses while a short
 card shows the **word-for-word translation, what it really means in this scene, and why** — slang, idioms, wordplay,
@@ -9,6 +13,19 @@ link to the scene and go to Anki in one click. Subtitles switch on by themselves
 First run: choose an AI (free Google Gemini key in a minute, or OpenRouter, Groq, OpenAI, Anthropic, DeepSeek,
 Mistral, xAI, Ollama, LM Studio, any OpenAI-compatible server), get the key with a short animated guide, try a demo
 scene.
+
+| Saved phrases come back for review and go to Anki                                 | Paste any key: the provider is recognised and checked                                  |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![Review a saved phrase, then send all phrases to Anki](docs/media/review-en.gif) | ![Paste a key, the extension picks the provider and connects](docs/media/setup-en.gif) |
+
+<details>
+<summary>The 17-second promo</summary>
+
+![WhatchaSay promo: select a phrase, see what it means and why, save it, review it, send it to Anki](docs/media/promo-en.gif)
+
+</details>
+
+Russian versions are built locally, see [brand/motion](brand/motion/README.md).
 
 **Licence: MIT** — use it, change it, ship your own version; see [LICENSE](LICENSE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
@@ -23,24 +40,25 @@ Spec: [docs/TZ.md](docs/TZ.md) · decisions: [docs/decisions.md](docs/decisions.
 
 ## Commands
 
-| command                         | what it does                                                                                 |
-| ------------------------------- | -------------------------------------------------------------------------------------------- |
-| `pnpm install`                  | dependencies (+ `wxt prepare`)                                                               |
-| `pnpm dev` / `pnpm dev:firefox` | dev build with reload in Chrome / Firefox                                                    |
-| `pnpm build`                    | production builds → `.output/chrome-mv3` and `.output/firefox-mv3`                           |
-| `pnpm zip`                      | `.output/whatchasay-<version>-chrome.zip` and `-firefox.zip` (store uploads)                 |
-| `pnpm sign`                     | signs with Mozilla (unlisted) for a permanent install, see below                             |
-| `pnpm lint`                     | ESLint + Prettier check + svelte-check                                                       |
-| `pnpm test`                     | Vitest unit and component tests                                                              |
-| `pnpm web-ext:lint`             | `web-ext lint` on the production build                                                       |
-| `pnpm fixtures:media`           | generates test media (`test/fixtures/media`, not in git)                                     |
-| `pnpm fixtures`                 | serves `test/fixtures` on http://localhost:5555                                              |
-| `pnpm web-ext:run`              | opens Firefox with the built extension on the fixture player (run `pnpm fixtures` too)       |
-| `pnpm e2e [prefix…]`            | builds the e2e variant and runs WebDriver scenarios in real Firefox, screenshots in `.e2e/`  |
-| `pnpm e2e:chrome`               | the same in Chrome for Testing, plus the welcome/options/popup flows (`ui-*`)                |
-| `pnpm e2e m4b`                  | third-party player scenarios: cross-origin iframe, shadow DOM, layers, fullscreen, episodes  |
-| `pnpm e2e live`                 | live checks on legal sites (Commons Sintel, Vimeo/archive.org embeds, CC-BY); needs internet |
-| `pnpm eval`                     | prompt quality eval, see below                                                               |
+| command                         | what it does                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm install`                  | dependencies (+ `wxt prepare`)                                                                  |
+| `pnpm dev` / `pnpm dev:firefox` | dev build with reload in Chrome / Firefox                                                       |
+| `pnpm build`                    | production builds → `.output/chrome-mv3` and `.output/firefox-mv3`                              |
+| `pnpm zip`                      | `.output/whatchasay-<version>-chrome.zip` and `-firefox.zip` (store uploads)                    |
+| `pnpm sign`                     | signs with Mozilla (unlisted) for a permanent install, see below                                |
+| `pnpm lint`                     | ESLint + Prettier check + svelte-check                                                          |
+| `pnpm test`                     | Vitest unit and component tests                                                                 |
+| `pnpm web-ext:lint`             | `web-ext lint` on the production build                                                          |
+| `pnpm fixtures:media`           | generates test media (`test/fixtures/media`, not in git)                                        |
+| `pnpm fixtures`                 | serves `test/fixtures` on http://localhost:5555                                                 |
+| `pnpm web-ext:run`              | opens Firefox with the built extension on the fixture player (run `pnpm fixtures` too)          |
+| `pnpm e2e [prefix…]`            | builds the e2e variant and runs WebDriver scenarios in real Firefox, screenshots in `.e2e/`     |
+| `pnpm e2e:chrome`               | the same in Chrome for Testing, plus the welcome/options/popup flows (`ui-*`)                   |
+| `pnpm e2e m4b`                  | third-party player scenarios: cross-origin iframe, shadow DOM, layers, fullscreen, episodes     |
+| `pnpm e2e live`                 | live checks on legal sites (Commons Sintel, Vimeo/archive.org embeds, CC-BY); needs internet    |
+| `pnpm eval`                     | prompt quality eval, see below                                                                  |
+| `pnpm motion <scene> <lang>`    | rebuilds the GIFs and videos in `brand/motion` (`hero`, `review`, `setup`, `promo`; `en`, `ru`) |
 
 ## Trying it
 
@@ -110,6 +128,7 @@ src/
 test/            unit + component tests, fixtures (all texts are invented)
 eval/            cases.json (43 invented cases), run.ts
 scripts/         fixture server/media, mock AI server, WebDriver E2E
+brand/           logo, mascot, icons; motion/ — the GIF scenes and renderer
 ```
 
 ## Privacy
