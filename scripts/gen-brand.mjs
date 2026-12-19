@@ -132,8 +132,9 @@ const RASPBERRY = '#FF3D71';
 for (const [name, word, face] of [
   ['black', '#000', '#000'],
   ['white', '#fff', '#fff'],
-  ['color', '#161214', RASPBERRY],
-  ['color-dark', '#f4f3ef', RASPBERRY],
+  // Colour versions: the word in raspberry, the face in the text colour of the background.
+  ['color', RASPBERRY, '#161214'],
+  ['color-dark', RASPBERRY, '#f4f3ef'],
 ]) {
   const g = logoGeometry();
   writeFileSync(

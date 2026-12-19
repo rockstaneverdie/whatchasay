@@ -513,9 +513,9 @@ does not show two question marks.
 - The wordmark is "WhatchaSay" (no "?"), followed by the mascot's face in its "?" pose; its curled
   brow and the eye below it are the name's only question mark.
 - Set right next to the word at letter size, the face read as punctuation ("-.?"). It is now 1.25×
-  the cap height, set apart by about a third of it, with the eyes just above the baseline, and drawn
-  in raspberry in colour versions, so it reads as a face. One-colour files keep it in the text
-  colour.
+  the cap height, set apart by about a third of it, with the eyes just above the baseline. In colour
+  versions the word is raspberry and the face takes the text colour of the background (black on
+  light, white on dark), so the two never merge; one-colour files draw both in one colour.
 - `Logo.svelte` is used everywhere the name appears (welcome, settings, popup, the key guide);
   `brand/logo-horizontal-color*.svg` are the main files, `-black`/`-white` the one-colour ones.
   The unused animated wordmark component was removed.
