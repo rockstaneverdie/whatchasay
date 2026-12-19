@@ -9,7 +9,7 @@ Four short loops, each in English and Russian:
 | `docs/media/setup-*.gif`  | 6.4 s  | paste any key: the hub recognises a Groq key, selects Groq and checks it by itself            |
 | `docs/media/promo-*.gif`  | 17 s   | the ad: select → means / why / here → the card → save, review, Anki → your AI → the logo      |
 
-GIFs are 960×540 at 25 fps; only the English ones (`*-en.gif`) are kept in git, the Russian ones stay local. Masters for video sites (1920×1080, 50 fps, H.264, Rec.709) are written to
+GIFs are 960×540 at 25 fps; both languages are kept in git (`*-en.gif` in README.md, `*-ru.gif` in README.ru.md). Masters for video sites (1920×1080, 50 fps, H.264, Rec.709) are written to
 `.output/motion/*.mp4` and are not kept in git.
 
 ## Rebuild

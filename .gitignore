@@ -9,5 +9,3 @@ eval/reports
 *.log
 .e2e
 .try-profile
-# Russian GIFs are built locally (brand/motion), only the English ones are kept in git.
-docs/media/*-ru.gif

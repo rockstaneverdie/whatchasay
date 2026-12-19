@@ -25,7 +25,7 @@ scene.
 
 </details>
 
-Russian versions are built locally, see [brand/motion](brand/motion/README.md).
+Russian versions are in [README.ru.md](README.ru.md); how to rebuild them: [brand/motion](brand/motion/README.md).
 
 **Licence: MIT** — use it, change it, ship your own version; see [LICENSE](LICENSE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
