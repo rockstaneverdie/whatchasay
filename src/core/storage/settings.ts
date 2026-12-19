@@ -22,11 +22,23 @@ export interface Settings {
   contextWindowCues: number;
   onlyPast: boolean;
   panel: {
+    /**
+     * Where subtitles show: at the bottom centre like ordinary subtitles (default), or as a side panel
+     * with the whole transcript.
+     */
+    layout: 'bottom' | 'side';
+    /** Bottom layout: near the bottom or the top edge of the video. */
+    position: 'bottom' | 'top';
+    /** Bottom layout: distance from that edge, % of the video height (4…40). */
+    offsetPct: number;
+    /** Hide the page's own captions while ours show, so the text is not doubled. */
+    hideSiteCaptions: boolean;
     side: 'right' | 'left';
     /** Percent of the video width, 28…40. */
     widthPct: number;
     /** Multiplier of the base font size. */
     fontScale: number;
+    /** Side layout: fall back to the bottom layout when the panel would be too narrow (auto). */
     compact: 'auto' | 'on' | 'off';
     /** What sits behind the subtitle text: readability on bright video. */
     textBg: 'glass' | 'shadow' | 'solid';
@@ -60,7 +72,18 @@ export const DEFAULT_SETTINGS: Settings = {
   contextBudgetTokens: 40_000,
   contextWindowCues: 150,
   onlyPast: false,
-  panel: { side: 'right', widthPct: 34, fontScale: 1, compact: 'auto', textBg: 'glass' },
+  panel: {
+    // E2E scenarios were written against the side panel; they opt into the bottom layout themselves.
+    layout: import.meta.env?.MODE === 'e2e' ? 'side' : 'bottom',
+    position: 'bottom',
+    offsetPct: 12,
+    hideSiteCaptions: true,
+    side: 'right',
+    widthPct: 34,
+    fontScale: 1,
+    compact: 'auto',
+    textBg: 'glass',
+  },
   theme: 'auto',
   hotkeys: { ...DEFAULT_HOTKEYS },
   uiLang: 'ru',
@@ -96,6 +119,7 @@ export function mergeSettings(base: Settings, patch: SettingsPatch | undefined):
 export function clampSettings(s: Settings): Settings {
   s.panel.widthPct = Math.min(40, Math.max(28, s.panel.widthPct));
   s.panel.fontScale = Math.min(1.6, Math.max(0.7, s.panel.fontScale));
+  s.panel.offsetPct = Math.min(40, Math.max(4, Math.round(s.panel.offsetPct)));
   s.contextBudgetTokens = Math.max(2_000, Math.round(s.contextBudgetTokens));
   s.contextWindowCues = Math.max(10, Math.round(s.contextWindowCues));
   s.cacheMaxMB = Math.max(1, s.cacheMaxMB);

@@ -97,9 +97,13 @@ export class OverlayState {
     this.settings.theme === 'auto' ? (this.systemDark ? 'dark' : 'light') : this.settings.theme,
   );
 
-  /** FR-P8 / 7.7: compact when asked to, or when the side panel would be narrower than 320 px. */
+  /**
+   * Bottom-centre subtitles: the default layout; in the side layout also when asked to, or when the
+   * panel would be narrower than 320 px (FR-P8 / 7.7).
+   */
   readonly compact = $derived(
-    this.settings.panel.compact === 'on' ||
+    this.settings.panel.layout === 'bottom' ||
+      this.settings.panel.compact === 'on' ||
       (this.settings.panel.compact === 'auto' &&
         this.box.width > 0 &&
         (this.box.width * this.settings.panel.widthPct) / 100 < 320),

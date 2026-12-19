@@ -10,14 +10,14 @@ const PROBE = `
   const root = host.shadowRoot;
   const r = host.getBoundingClientRect();
   const lines = root.querySelectorAll('.line');
-  const active = [...root.querySelectorAll('.panel .line.active, .bar .line.active')].map((l) => Number(l.dataset.index));
+  const active = [...root.querySelectorAll('.panel .line.active, .subs .line.active')].map((l) => Number(l.dataset.index));
   const list = root.querySelector('.list');
   const toast = root.querySelector('.toast');
   return {
     parent: host.parentElement && host.parentElement.id,
     rect: [r.x, r.y, r.width, r.height].map(Math.round),
     panel: !!root.querySelector('.panel'),
-    compact: !!root.querySelector('.bar'),
+    compact: !!root.querySelector('.subs'),
     lines: lines.length,
     active,
     transform: list ? list.style.transform : null,
@@ -101,6 +101,10 @@ async function setupSample(ctx) {
   if (dropped !== true) throw new Error(`drop was not handled: ${dropped}`);
   await waitFor(ctx, (p) => p.lines === 29, 'panel with 29 lines');
   await loadCueTimes(ctx, '/sample.srt');
+  // The overlay's font arrives asynchronously and reflows the text; clicks wait for it.
+  await ctx.driver.executeAsyncScript(
+    'const done = arguments[0]; document.fonts.ready.then(() => setTimeout(done, 100))',
+  );
 }
 
 export const scenarios = {
@@ -377,7 +381,7 @@ export const scenarios = {
       v.currentTime = 14.2;
       return v.play();
     `);
-    await ctx.sleep(700);
+    await ctx.sleep(900);
     const before = (await httpJson('http://localhost:5556/stats')).requests;
     const word = await shadowFind(ctx, '.panel .line.active .w:nth-child(3)');
     await word.click();
@@ -628,6 +632,60 @@ export const scenarios = {
       'overlay did not follow the real player',
     );
     return { before, after: 'real-player' };
+  },
+
+  // Default layout since v2: ordinary-looking subtitles at the bottom centre that explain on click,
+  // with the page's own showing captions hidden while ours show and restored after.
+  async 'm5-bottom-subtitles'(ctx) {
+    const { driver } = ctx;
+    await setModel(ctx, 'ok');
+    await driver.get(`${ctx.base}/player.html?track=1`);
+    await driver.wait(async () => driver.executeScript(`return !!document.querySelector('${HOST}')`), 8000);
+    // The site shows its own captions, as players do when the user turned CC on.
+    await driver.executeScript(`document.querySelector('video').textTracks[0].mode = 'showing'`);
+    await e2eCall(ctx, 'settings', {
+      panel: { layout: 'bottom', position: 'bottom', offsetPct: 12, hideSiteCaptions: true },
+    });
+    try {
+      if ((await dropFixture(ctx, '/sample.srt', 'Maple.Street.S01E03.srt')) !== true)
+        throw new Error('drop failed');
+      await driver.executeScript(
+        `const v = document.querySelector('video'); v.pause(); v.currentTime = 18.6`,
+      );
+      const p = await waitFor(ctx, (q) => q.compact && q.active.length > 0, 'bottom subtitles', 6000);
+      const layout = await driver.executeScript(`
+        const r = document.querySelector('${HOST}').shadowRoot;
+        const subs = r.querySelector('.subs');
+        const box = subs.getBoundingClientRect();
+        const v = document.querySelector('video').getBoundingClientRect();
+        return {
+          panel: !!r.querySelector('.panel'),
+          centred: Math.abs((box.left + box.right) / 2 - (v.left + v.right) / 2) < 3,
+          nearBottom: box.bottom > v.top + v.height * 0.7,
+          karaoke: !!r.querySelector('.karaoke'),
+          siteMode: document.querySelector('video').textTracks[0].mode,
+        };`);
+      if (layout.panel || !layout.centred || !layout.nearBottom || layout.karaoke)
+        throw new Error(JSON.stringify(layout));
+      if (layout.siteMode !== 'hidden') throw new Error(`site captions still ${layout.siteMode}`);
+      await ctx.shot('m5-bottom-subtitles');
+      // A word in the bottom subtitles explains like one in the panel.
+      await driver.executeScript(
+        `document.querySelector('${HOST}').shadowRoot.querySelectorAll('.subs .w')[2].dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))`,
+      );
+      const card = await waitCard(ctx, (c) => c.status === 'done', 'card from bottom subtitles', 8000);
+      await driver.actions().sendKeys(Key.ESCAPE).perform();
+      // Hiding our subtitles gives the site its captions back.
+      await driver.actions().keyDown(Key.ALT).sendKeys('l').keyUp(Key.ALT).perform();
+      await ctx.sleep(300);
+      const restored = await driver.executeScript(
+        `return document.querySelector('video').textTracks[0].mode`,
+      );
+      if (restored !== 'showing') throw new Error(`site captions not restored: ${restored}`);
+      return { active: p.active, layout, card: card.text.slice(0, 30), restored };
+    } finally {
+      await e2eCall(ctx, 'settings', { panel: { layout: 'side' } });
+    }
   },
 
   async 'm3-compact-and-english'(ctx) {

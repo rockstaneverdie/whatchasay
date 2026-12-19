@@ -8,3 +8,4 @@ eval/reports
 .env.*
 *.log
 .e2e
+.try-profile

@@ -106,7 +106,12 @@ export class SubtextApp {
     } catch (e) {
       log.warn('settings unavailable, using defaults', e);
     }
-    this.globalCleanup.push(onSettingsChanged((s) => (this.state.settings = s)));
+    this.globalCleanup.push(
+      onSettingsChanged((s) => {
+        this.state.settings = s;
+        this.syncSiteCaptions();
+      }),
+    );
 
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -314,7 +319,39 @@ export class SubtextApp {
     this.publishState();
   }
 
+  private syncSiteCaptionsOff() {
+    for (const tr of this.hiddenTracks.splice(0)) if (tr.mode === 'hidden') tr.mode = 'showing';
+  }
+
+  /** Page caption tracks we switched to hidden; given back when ours stop showing. */
+  private hiddenTracks: TextTrack[] = [];
+
+  /**
+   * Ordinary subtitles and ours in the same spot would read twice, so while our track shows, the
+   * page's showing caption tracks are set to hidden (cues stay readable) and restored afterwards.
+   * Players that draw captions themselves (YouTube) are handled by their adapter.
+   */
+  private syncSiteCaptions() {
+    const v = this.video;
+    const want = !!(
+      v &&
+      this.state.track &&
+      this.state.panelVisible &&
+      this.state.settings.panel.hideSiteCaptions
+    );
+    if (!want || !v) {
+      this.syncSiteCaptionsOff();
+      return;
+    }
+    for (const tr of Array.from(v.textTracks)) {
+      if (tr.mode !== 'showing' || (tr.kind !== 'subtitles' && tr.kind !== 'captions')) continue;
+      tr.mode = 'hidden';
+      this.hiddenTracks.push(tr);
+    }
+  }
+
   private detachVideo() {
+    this.syncSiteCaptionsOff();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     for (const fn of this.videoCleanup.splice(0)) safe(fn);
@@ -422,6 +459,7 @@ export class SubtextApp {
     this.state.active = [];
     this.updateClock();
     this.publishState();
+    this.syncSiteCaptions();
   }
 
   private clearTrack() {
@@ -433,6 +471,7 @@ export class SubtextApp {
     this.state.offsetMs = 0;
     this.state.mediaInfo = {};
     this.publishState();
+    this.syncSiteCaptions();
   }
 
   private async loadBytes(name: string, bytes: Uint8Array, encoding?: SubtitleEncoding) {
@@ -719,6 +758,11 @@ export class SubtextApp {
     togglePanel: () => {
       if (!this.video) return;
       this.state.panelVisible = !this.state.panelVisible;
+      this.syncSiteCaptions();
+    },
+    setLayout: (layout) => {
+      this.state.settings.panel.layout = layout;
+      void saveSettings({ panel: { layout } });
     },
     setCompact: (mode) => {
       this.state.settings.panel.compact = mode;

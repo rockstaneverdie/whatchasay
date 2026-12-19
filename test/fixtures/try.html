@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WhatchaSay? — тестовый стенд</title>
+    <style>
+      body {
+        margin: 0;
+        background: #f6f4f1;
+        color: #161214;
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 80px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 30px;
+      }
+      h2 {
+        margin: 32px 0 10px;
+        font-size: 20px;
+      }
+      .lead,
+      .muted {
+        color: #6b6468;
+      }
+      ol,
+      ul {
+        padding-left: 22px;
+      }
+      li + li {
+        margin-top: 6px;
+      }
+      .card {
+        display: grid;
+        gap: 4px;
+        margin: 10px 0;
+        padding: 14px 18px;
+        border: 2px solid #e6e1dc;
+        border-radius: 16px;
+        background: #fff;
+        text-decoration: none;
+        color: inherit;
+      }
+      .card:hover {
+        border-color: #161214;
+      }
+      .card strong {
+        font-size: 17px;
+      }
+      code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: #eeebe6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Тестовый стенд WhatchaSay?</h1>
+      <p class="lead">
+        Это чистый профиль Chrome: расширение установлено только что, как у нового пользователя. Страница
+        приветствия должна была открыться сама в соседней вкладке.
+      </p>
+
+      <h2>1. Первый запуск</h2>
+      <ol>
+        <li>Пройдите приветствие: подключите нейросеть, выберите уровень, кликните слово в демо-сцене.</li>
+        <li>
+          Нет ключа под рукой? Выберите «Другая нейросеть» → <strong>OpenAI-compatible</strong>, адрес
+          <code>http://localhost:5556/v1</code>, модель <code>ok</code> — это локальная заглушка с готовыми
+          ответами.
+        </li>
+        <li>Обратите внимание, что было непонятно, где пришлось искать кнопку, что раздражало.</li>
+      </ol>
+
+      <h2>2. Видео для проверки</h2>
+      <a class="card" href="player.html?track=1">
+        <strong>Локальный плеер с дорожкой субтитров</strong>
+        <span class="muted"
+          >Наведите мышь на видео → кнопка-маскот → «Дорожки страницы». Или перетащите
+          <code>sample.srt</code> на видео. Текст придуман для тестов.</span
+        >
+      </a>
+      <a class="card" href="sample.srt" download>
+        <strong>Скачать sample.srt</strong>
+        <span class="muted">Файл субтитров для перетаскивания на локальный плеер.</span>
+      </a>
+      <a class="card" href="https://www.youtube.com/watch?v=eRsGyueVLvQ" target="_blank" rel="noopener">
+        <strong>YouTube: «Синтел» (Blender Foundation, CC-BY)</strong>
+        <span class="muted"
+          >Английские субтитры должны появиться сами, родные субтитры YouTube — скрыться.</span
+        >
+      </a>
+      <a
+        class="card"
+        href="https://commons.wikimedia.org/wiki/File:Sintel_movie_4K.webm"
+        target="_blank"
+        rel="noopener"
+      >
+        <strong>Wikimedia Commons: тот же фильм в стороннем плеере</strong>
+        <span class="muted">Запустите видео, затем в меню маскота выберите английскую дорожку страницы.</span>
+      </a>
+
+      <h2>3. Что ещё посмотреть</h2>
+      <ul>
+        <li>Иконка расширения на панели: popup подсказывает следующий шаг.</li>
+        <li>Настройки → Вид: раскладка субтитров, положение, размер, предпросмотр.</li>
+        <li>Сохраните пару фраз (★ или клавиша S) → Повторение.</li>
+        <li>Тёмная и светлая тема (Настройки → Вид).</li>
+      </ul>
+      <p class="muted">Закройте окно браузера, чтобы остановить стенд.</p>
+    </main>
+  </body>
+</html>

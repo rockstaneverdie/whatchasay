@@ -101,6 +101,9 @@ export const uiScenarios = {
     await themed(ctx, 'options-ai', 'dark');
     await driver.get(`${ctx.ext}/options.html#learning`);
     await themed(ctx, 'options-learning', 'light');
+    await driver.get(`${ctx.ext}/options.html#look`);
+    await setStorage(ctx, { settings: { panel: { layout: 'bottom' } } });
+    await themed(ctx, 'options-look', 'light');
     await driver.get(`${ctx.ext}/popup.html`);
     await driver.manage().window().setRect({ width: 420, height: 640 });
     await themed(ctx, 'popup', 'light');

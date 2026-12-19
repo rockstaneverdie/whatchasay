@@ -1,7 +1,7 @@
 <script lang="ts">
   import { sendBg } from '../core/messaging/types';
   import Card from './Card.svelte';
-  import CompactBar from './CompactBar.svelte';
+  import Subtitles from './Subtitles.svelte';
   import Launcher from './Launcher.svelte';
   import MediaForm from './MediaForm.svelte';
   import SearchDialog from './SearchDialog.svelte';
@@ -40,7 +40,7 @@
 
 {#if ui.panelVisible}
   {#if ui.compact}
-    <CompactBar {ui} {actions} {getSelection} />
+    <Subtitles {ui} {actions} {getSelection} onPickFile={pickFile} />
   {:else}
     <Panel {ui} {actions} {getSelection} onPickFile={pickFile} />
   {/if}

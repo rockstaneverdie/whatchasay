@@ -25,6 +25,7 @@ function actionsMock(): OverlayActions {
     seekToCue: fn(),
     togglePanel: fn(),
     setCompact: fn(),
+    setLayout: fn(),
     setPanelWidth: fn(),
     saveMediaInfo: fn(),
     selectVideo: fn(),
@@ -53,7 +54,7 @@ function actionsMock(): OverlayActions {
 afterEach(() => vi.useRealTimers());
 
 describe('Line', () => {
-  it('fills words of the active line by the clock', () => {
+  it('shows the active line as plain words: no per-word fill, and a plain variant for bottom subtitles', () => {
     const ui = new OverlayState();
     ui.time = 1.5;
     const { container } = render(Line, {
@@ -61,21 +62,21 @@ describe('Line', () => {
     });
     const line = container.querySelector('.line')!;
     expect(line.classList.contains('active')).toBe(true);
-    expect(line.classList.contains('karaoke')).toBe(true);
-    const ps = [...container.querySelectorAll<HTMLElement>('.w')].map((w) =>
-      Number(w.style.getPropertyValue('--p')),
-    );
-    expect(ps[0]).toBe(1);
-    expect(ps[1]).toBe(0);
+    expect(line.classList.contains('karaoke')).toBe(false);
+    expect(
+      [...container.querySelectorAll<HTMLElement>('.w')].every((w) => !w.style.getPropertyValue('--p')),
+    ).toBe(true);
+    expect(container.querySelector('.ts')).not.toBeNull();
 
-    ui.time = 1.75;
-    flushSync();
-    const p1 = Number(container.querySelectorAll<HTMLElement>('.w')[1]!.style.getPropertyValue('--p'));
-    expect(p1).toBeGreaterThan(0);
-    expect(p1).toBeLessThan(1);
+    const plain = render(Line, {
+      props: { cue: cue(1, 1, 2.12, 'one two'), index: 0, distance: 0, active: true, ui, plain: true },
+    });
+    expect(plain.container.querySelector('.line.plain')).not.toBeNull();
+    expect(plain.container.querySelector('.ts')).toBeNull();
+    expect(plain.container.querySelector('.txt')!.textContent!.trim()).toBe('one two');
   });
 
-  it('dims neighbours and leaves sounds without karaoke', () => {
+  it('dims neighbours and keeps sounds small and quiet', () => {
     const ui = new OverlayState();
     const { container } = render(Line, {
       props: { cue: cue(2, 3, 4, '[door slams]', 'sound'), index: 1, distance: 2, active: false, ui },

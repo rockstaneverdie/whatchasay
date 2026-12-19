@@ -111,15 +111,14 @@
         {ui.t('menu.togglePanel')} <kbd>{formatHotkey(ui.settings.hotkeys.togglePanel)}</kbd>
       </button>
       <label class="row">
-        <span>{ui.t('menu.compact')}</span>
+        <span>{ui.t('menu.layout')}</span>
         <select
-          value={ui.settings.panel.compact}
+          value={ui.settings.panel.layout}
           onchange={(e) =>
-            actions.setCompact((e.currentTarget as HTMLSelectElement).value as 'auto' | 'on' | 'off')}
+            actions.setLayout((e.currentTarget as HTMLSelectElement).value as 'bottom' | 'side')}
         >
-          <option value="auto">auto</option>
-          <option value="on">on</option>
-          <option value="off">off</option>
+          <option value="bottom">{ui.t('menu.layout.bottom')}</option>
+          <option value="side">{ui.t('menu.layout.side')}</option>
         </select>
       </label>
 

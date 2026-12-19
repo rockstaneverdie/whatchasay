@@ -13,6 +13,7 @@ export interface OverlayActions {
   seekToCue(index: number): void;
   togglePanel(): void;
   setCompact(mode: 'auto' | 'on' | 'off'): void;
+  setLayout(layout: 'bottom' | 'side'): void;
   setPanelWidth(pct: number, persist: boolean): void;
   saveMediaInfo(info: MediaInfo): void;
   selectVideo(index: number): void;

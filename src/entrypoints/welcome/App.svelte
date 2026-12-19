@@ -31,6 +31,26 @@
 
   const t = (k: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, k, params);
   const connected = $derived(!!status?.configured);
+  let hubState = $state<'idle' | 'checking' | 'ok' | 'error'>('idle');
+  let demoState = $state<'idle' | 'loading' | 'done' | 'saved' | 'error'>('idle');
+
+  /** What the page's one mascot feels: the key check, the chosen level, the demo answer. */
+  const buddyMood = $derived.by(() => {
+    if (step === 0) {
+      const s = checking ? 'checking' : check ? (check.ok ? 'ok' : 'error') : hubState;
+      if (s === 'idle') return connected ? 'happy' : 'hello';
+      return checkMood(s, connected);
+    }
+    if (step === 1) return levelMood(settings.level);
+    if (demoState === 'idle') return connected ? 'curious' : 'oops';
+    return demoState === 'loading'
+      ? 'think'
+      : demoState === 'done'
+        ? 'aha'
+        : demoState === 'saved'
+          ? 'happy'
+          : 'oops';
+  });
 
   onMount(async () => {
     settings = await loadSettings();
@@ -87,7 +107,7 @@
 
 <div class="page">
   <header>
-    {#if step > 0}<Logo class="logo" label="WhatchaSay?" live />{:else}<span></span>{/if}
+    {#if step > 0}<Logo class="logo" label="WhatchaSay?" />{:else}<span></span>{/if}
     <div class="lang" role="group" aria-label="Language">
       <button type="button" class:on={settings.uiLang === 'ru'} onclick={() => set({ uiLang: 'ru' })}
         >RU</button
@@ -98,205 +118,210 @@
     </div>
   </header>
 
-  {#if step === 0}
-    <section class="hero">
-      <div class="hero-mascot">
-        <Mascot mood="hello" size={190} follow react sparks label="WhatchaSay?" />
+  <div class="stage">
+    <!-- The one mascot of this page: it reacts to every step instead of a mascot per card. -->
+    <aside class="buddy">
+      <div class="buddy-circle" class:small={step > 0}>
+        <Mascot mood={buddyMood} size={step === 0 ? 190 : 150} follow react sparks label="WhatchaSay?" />
       </div>
-      <div>
-        <p class="brandline"><Wordmark /></p>
-        <h1>{t('wel.title')}</h1>
-        <p class="lead">{t('wel.lead')}</p>
-      </div>
-    </section>
-  {/if}
+    </aside>
+    <div class="content">
+      {#if step === 0}
+        <section class="hero">
+          <p class="brandline"><Wordmark /></p>
+          <h1>{t('wel.title')}</h1>
+          <p class="lead">{t('wel.lead')}</p>
+        </section>
+      {/if}
 
-  <ol class="progress" aria-label="steps">
-    {#each STEPS as s, i (s)}
-      <li class:on={i === step} class:past={i < step}>
-        <button type="button" onclick={() => (step = i)} aria-current={i === step ? 'step' : undefined}>
-          <span class="num">{i < step ? '✓' : i + 1}</span>
-          {t(`wel.step.${s}`)}
-        </button>
-      </li>
-    {/each}
-  </ol>
+      <ol class="progress" aria-label="steps">
+        {#each STEPS as s, i (s)}
+          <li class:on={i === step} class:past={i < step}>
+            <button type="button" onclick={() => (step = i)} aria-current={i === step ? 'step' : undefined}>
+              <span class="num">{i < step ? '✓' : i + 1}</span>
+              {t(`wel.step.${s}`)}
+            </button>
+          </li>
+        {/each}
+      </ol>
 
-  {#if loaded}
-    {#if step === 0}
-      <section class="panel">
-        {#if connected && status}
-          {@const def = getProvider(status.active)}
-          <div class="connected">
-            <Mascot mood="happy" size={64} sparks />
-            <ProviderTile {def} size={40} />
-            <div>
-              <strong>{def.name}</strong>
-              <span class="tag">✓ {t('hub.ok')}</span>
-              <p class="muted">{status.model}</p>
-            </div>
-          </div>
-        {:else}
-          <div class="gemini">
-            <div class="ghead">
-              <ProviderTile def={gemini} size={44} />
-              <div>
-                <h2>{t('wel.gemini.title')}</h2>
-                <p class="muted">{gemini.blurb[settings.uiLang]}</p>
-              </div>
-              <Mascot
-                mood={checkMood(checking ? 'checking' : check ? (check.ok ? 'ok' : 'error') : 'idle', false)}
-                size={64}
-                sparks
-                class="gmascot"
-              />
-            </div>
-            <ol class="how">
-              <li>
-                <span>{t('wel.gemini.1')}</span>
-                <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
-                  >{t('wel.gemini.open')} ↗</a
-                >
-              </li>
-              <li><span>{t('wel.gemini.2')}</span></li>
-              <li>
-                <span>{t('wel.gemini.3')}</span>
-                <div class="keyrow">
-                  <input
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="AIza…"
-                    aria-label="Gemini API key"
-                    bind:value={key}
-                    onpaste={onPaste}
-                    onkeydown={(e) => e.key === 'Enter' && checkGemini()}
-                  />
-                  <button
-                    type="button"
-                    class="primary"
-                    disabled={!key.trim() || checking}
-                    onclick={checkGemini}>{checking ? t('hub.checking') : t('hub.check')}</button
-                  >
+      {#if loaded}
+        {#if step === 0}
+          <section class="panel">
+            {#if connected && status}
+              {@const def = getProvider(status.active)}
+              <div class="connected">
+                <ProviderTile {def} size={40} />
+                <div>
+                  <strong>{def.name}</strong>
+                  <span class="tag">✓ {t('hub.ok')}</span>
+                  <p class="muted">{status.model}</p>
                 </div>
-                <p class="result" role="status" aria-live="polite">
-                  {#if check?.ok}
-                    <span class="tag">✓ {t('hub.ok')}</span>
-                    {t('hub.okDetail', { model: check.model, s: secs(check.latencyMs) })}
-                  {:else if check && !check.ok}
-                    <span class="err">{geminiError(check)}</span>
-                  {/if}
-                </p>
-              </li>
-            </ol>
-          </div>
+              </div>
+            {:else}
+              <div class="gemini">
+                <div class="ghead">
+                  <ProviderTile def={gemini} size={44} />
+                  <div>
+                    <h2>{t('wel.gemini.title')}</h2>
+                    <p class="muted">{gemini.blurb[settings.uiLang]}</p>
+                  </div>
+                </div>
+                <ol class="how">
+                  <li>
+                    <span>{t('wel.gemini.1')}</span>
+                    <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
+                      >{t('wel.gemini.open')} ↗</a
+                    >
+                  </li>
+                  <li><span>{t('wel.gemini.2')}</span></li>
+                  <li>
+                    <span>{t('wel.gemini.3')}</span>
+                    <div class="keyrow">
+                      <input
+                        type="password"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="AIza…"
+                        aria-label="Gemini API key"
+                        bind:value={key}
+                        onpaste={onPaste}
+                        onkeydown={(e) => e.key === 'Enter' && checkGemini()}
+                      />
+                      <button
+                        type="button"
+                        class="primary"
+                        disabled={!key.trim() || checking}
+                        onclick={checkGemini}>{checking ? t('hub.checking') : t('hub.check')}</button
+                      >
+                    </div>
+                    <p class="result" role="status" aria-live="polite">
+                      {#if check?.ok}
+                        <span class="tag">✓ {t('hub.ok')}</span>
+                        {t('hub.okDetail', { model: check.model, s: secs(check.latencyMs) })}
+                      {:else if check && !check.ok}
+                        <span class="err">{geminiError(check)}</span>
+                      {/if}
+                    </p>
+                  </li>
+                </ol>
+              </div>
+            {/if}
+
+            <details bind:open={showOthers}>
+              <summary>{t('wel.other')}</summary>
+              {#if showOthers}
+                <div class="others">
+                  <ProviderHub
+                    bind:settings
+                    {t}
+                    showMascot={false}
+                    onCheck={(s) => (hubState = s)}
+                    onConnected={() => refresh()}
+                  />
+                </div>
+              {/if}
+            </details>
+          </section>
+        {:else if step === 1}
+          <section class="panel">
+            <div class="lhead">
+              <div>
+                <h2>{t('wel.level.title')}</h2>
+                <p class="muted">{t('wel.level.lead')}</p>
+              </div>
+            </div>
+            <div class="levels" role="radiogroup" aria-label={t('opt.level')}>
+              {#each LEVELS as l (l)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.level === l}
+                  class="level"
+                  class:on={settings.level === l}
+                  onclick={() => set({ level: l })}
+                >
+                  <strong>{l}</strong>
+                  <span>{t(`wel.level.${l}`)}</span>
+                </button>
+              {/each}
+            </div>
+            <h3>{t('wel.lang')}</h3>
+            <div class="seg" role="radiogroup" aria-label={t('wel.lang')}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.outLang === 'ru'}
+                class:on={settings.outLang === 'ru'}
+                onclick={() => set({ outLang: 'ru' })}>{t('opt.outLang.ru')}</button
+              >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.outLang === 'en-simple'}
+                class:on={settings.outLang === 'en-simple'}
+                onclick={() => set({ outLang: 'en-simple' })}>{t('opt.outLang.en')}</button
+              >
+            </div>
+          </section>
+        {:else}
+          <section class="panel">
+            <h2>{t('wel.try.title')}</h2>
+            {#if !connected}<p class="err">{t('wel.try.noAi')}</p>{/if}
+            <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
+            <div class="done">
+              <div>
+                <h3>{t('wel.done.title')}</h3>
+                <p class="muted">{t('wel.done.lead')}</p>
+                <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
+                  >{t('wel.open.youtube')} ↗</a
+                >
+              </div>
+              <dl class="keys" aria-label={t('wel.keys')}>
+                <dt>{t('wel.key.click').split(':')[0]}</dt>
+                <dd>{t('wel.key.click')}</dd>
+                <dt><kbd>Space</kbd></dt>
+                <dd>{t('wel.key.space')}</dd>
+                <dt><kbd>{formatHotkey(settings.hotkeys.explain)}</kbd></dt>
+                <dd>{t('wel.key.e')}</dd>
+                <dt><kbd>{formatHotkey(settings.hotkeys.save)}</kbd></dt>
+                <dd>{t('wel.key.s')}</dd>
+                <dt><kbd>{formatHotkey(settings.hotkeys.repeat)}</kbd></dt>
+                <dd>{t('wel.key.r')}</dd>
+                <dt><kbd>{formatHotkey(settings.hotkeys.togglePanel)}</kbd></dt>
+                <dd>{t('wel.key.panel')}</dd>
+              </dl>
+            </div>
+          </section>
         {/if}
 
-        <details bind:open={showOthers}>
-          <summary>{t('wel.other')}</summary>
-          {#if showOthers}
-            <div class="others">
-              <ProviderHub bind:settings {t} onConnected={() => refresh()} />
-            </div>
+        <nav class="nav">
+          {#if step > 0}
+            <button type="button" class="ghost" onclick={() => step--}>← {t('wel.back')}</button>
+          {:else}
+            <span></span>
           {/if}
-        </details>
-      </section>
-    {:else if step === 1}
-      <section class="panel">
-        <div class="lhead">
-          <div>
-            <h2>{t('wel.level.title')}</h2>
-            <p class="muted">{t('wel.level.lead')}</p>
-          </div>
-          <Mascot mood={levelMood(settings.level)} size={72} sparks />
-        </div>
-        <div class="levels" role="radiogroup" aria-label={t('opt.level')}>
-          {#each LEVELS as l (l)}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={settings.level === l}
-              class="level"
-              class:on={settings.level === l}
-              onclick={() => set({ level: l })}
-            >
-              <strong>{l}</strong>
-              <span>{t(`wel.level.${l}`)}</span>
-            </button>
-          {/each}
-        </div>
-        <h3>{t('wel.lang')}</h3>
-        <div class="seg" role="radiogroup" aria-label={t('wel.lang')}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={settings.outLang === 'ru'}
-            class:on={settings.outLang === 'ru'}
-            onclick={() => set({ outLang: 'ru' })}>{t('opt.outLang.ru')}</button
-          >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={settings.outLang === 'en-simple'}
-            class:on={settings.outLang === 'en-simple'}
-            onclick={() => set({ outLang: 'en-simple' })}>{t('opt.outLang.en')}</button
-          >
-        </div>
-      </section>
-    {:else}
-      <section class="panel">
-        <h2>{t('wel.try.title')}</h2>
-        {#if !connected}<p class="err">{t('wel.try.noAi')}</p>{/if}
-        <DemoScene {settings} {t} ready={connected} />
-        <div class="done">
-          <div>
-            <h3>{t('wel.done.title')}</h3>
-            <p class="muted">{t('wel.done.lead')}</p>
-            <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
-              >{t('wel.open.youtube')} ↗</a
-            >
-          </div>
-          <dl class="keys" aria-label={t('wel.keys')}>
-            <dt>{t('wel.key.click').split(':')[0]}</dt>
-            <dd>{t('wel.key.click')}</dd>
-            <dt><kbd>Space</kbd></dt>
-            <dd>{t('wel.key.space')}</dd>
-            <dt><kbd>{formatHotkey(settings.hotkeys.explain)}</kbd></dt>
-            <dd>{t('wel.key.e')}</dd>
-            <dt><kbd>{formatHotkey(settings.hotkeys.save)}</kbd></dt>
-            <dd>{t('wel.key.s')}</dd>
-            <dt><kbd>{formatHotkey(settings.hotkeys.repeat)}</kbd></dt>
-            <dd>{t('wel.key.r')}</dd>
-            <dt><kbd>{formatHotkey(settings.hotkeys.togglePanel)}</kbd></dt>
-            <dd>{t('wel.key.panel')}</dd>
-          </dl>
-        </div>
-      </section>
-    {/if}
-
-    <nav class="nav">
-      {#if step > 0}
-        <button type="button" class="ghost" onclick={() => step--}>← {t('wel.back')}</button>
-      {:else}
-        <span></span>
-      {/if}
-      {#if step < STEPS.length - 1}
-        <span class="right">
-          {#if step === 0 && !connected}
-            <button type="button" class="ghost" onclick={() => step++}>{t('wel.later')}</button>
+          {#if step < STEPS.length - 1}
+            <span class="right">
+              {#if step === 0 && !connected}
+                <button type="button" class="ghost" onclick={() => step++}>{t('wel.later')}</button>
+              {/if}
+              <button
+                type="button"
+                class={step === 0 && !connected ? 'primary' : 'mark'}
+                onclick={() => step++}>{t('wel.next')} →</button
+              >
+            </span>
           {/if}
-          <button type="button" class={step === 0 && !connected ? 'primary' : 'mark'} onclick={() => step++}
-            >{t('wel.next')} →</button
-          >
-        </span>
+        </nav>
       {/if}
-    </nav>
-  {/if}
+    </div>
+  </div>
 </div>
 
 <style>
   .page {
-    max-width: 880px;
+    max-width: 1180px;
     margin: 0 auto;
     padding: 28px 24px 80px;
   }
@@ -308,7 +333,9 @@
   }
 
   header :global(.logo) {
-    font-size: 30px;
+    display: block;
+    height: 30px;
+    width: auto;
   }
 
   .lang {
@@ -329,22 +356,39 @@
     color: var(--bg);
   }
 
-  .hero {
+  .stage {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 36px;
-    align-items: center;
-    margin: 28px 0 36px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+    margin-top: 24px;
   }
 
-  .hero-mascot {
+  .buddy {
+    position: sticky;
+    top: 24px;
+  }
+
+  .buddy-circle {
     display: grid;
     place-items: center;
-    width: 230px;
-    height: 230px;
+    width: 240px;
+    height: 240px;
     border-radius: 50%;
     background: var(--accent-soft);
     color: var(--text);
+    transition:
+      width 0.4s var(--spring),
+      height 0.4s var(--spring);
+  }
+
+  .buddy-circle.small {
+    width: 200px;
+    height: 200px;
+  }
+
+  .hero {
+    margin: 4px 0 28px;
   }
 
   .brandline {
@@ -366,19 +410,19 @@
     gap: 16px;
   }
 
-  .ghead :global(.gmascot) {
-    margin-left: auto;
-  }
-
   @media (max-width: 720px) {
-    .hero {
+    .stage {
       grid-template-columns: 1fr;
-      justify-items: start;
     }
 
-    .hero-mascot {
-      width: 170px;
-      height: 170px;
+    .buddy {
+      position: static;
+    }
+
+    .buddy-circle,
+    .buddy-circle.small {
+      width: 160px;
+      height: 160px;
     }
   }
 

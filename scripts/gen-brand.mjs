@@ -101,14 +101,17 @@ for (const [name, color] of [
   ['black', '#000'],
   ['white', '#fff'],
 ]) {
-  // Mark spans x 20…106, y 26…86 in its own units; scale it to the cap height of the wordmark.
+  // The mark's shapes span y 26…86 (60 units, as tall as the wordmark). With half the stroke (4) and
+  // the dots' radius it occupies x 24…104, y 22…86: the frame must include that, or the "?" is cut.
   const scale = wordH / 60;
-  const markW = 86 * scale;
+  const markW = 80 * scale;
+  const top = 4 * scale;
+  const h = Math.ceil(wordH + top);
   const gap = 0.18 * wordH;
   const w = Math.ceil(markW + gap + wordW);
   writeFileSync(
     join(root, `brand/logo-horizontal-${name}.svg`),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${wordH}" width="${w}" height="${wordH}"><g transform="scale(${scale.toFixed(4)}) translate(-20 -26)">${MARK(color)}</g><path transform="translate(${(markW + gap).toFixed(2)} 0)" d="${wordD}" fill="${color}"/></svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><g transform="scale(${scale.toFixed(4)}) translate(-24 -22)">${MARK(color)}</g><path transform="translate(${(markW + gap).toFixed(2)} ${top.toFixed(2)})" d="${wordD}" fill="${color}"/></svg>\n`,
   );
   writeFileSync(
     join(root, `brand/logo-wordmark-${name}.svg`),

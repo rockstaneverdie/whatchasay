@@ -7,6 +7,7 @@
   } from '../../core/player/hotkeys';
   import { saveSettings, type Settings, type SettingsPatch } from '../../core/storage/settings';
   import type { PageKey } from '../../i18n/pages';
+  import SubtitlePreview from '../../ui/pages/SubtitlePreview.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
   interface Props {
@@ -103,6 +104,83 @@
     </section>
   {:else if section === 'look'}
     <section>
+      <h2>{t('look.subs')}</h2>
+      <div class="look">
+        <div class="controls">
+          <div class="choice" role="radiogroup" aria-label={t('look.subs')}>
+            {#each ['bottom', 'side'] as const as l (l)}
+              <label class="opt" class:on={settings.panel.layout === l}>
+                <input type="radio" bind:group={settings.panel.layout} value={l} onchange={save} />
+                <strong>{t(`look.layout.${l}`)}</strong>
+                <span>{t(`look.layout.${l}.hint`)}</span>
+              </label>
+            {/each}
+          </div>
+
+          {#if settings.panel.layout === 'bottom'}
+            <div class="grid">
+              <label class="field">
+                <span>{t('look.position')}</span>
+                <select bind:value={settings.panel.position} onchange={save}>
+                  <option value="bottom">{t('look.position.bottom')}</option>
+                  <option value="top">{t('look.position.top')}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>{t('look.offset')}: {settings.panel.offsetPct}%</span>
+                <input type="range" min="4" max="40" bind:value={settings.panel.offsetPct} oninput={save} />
+              </label>
+            </div>
+          {:else}
+            <div class="grid">
+              <label class="field">
+                <span>{t('opt.panel.side')}</span>
+                <select bind:value={settings.panel.side} onchange={save}>
+                  <option value="right">{t('opt.panel.side.right')}</option>
+                  <option value="left">{t('opt.panel.side.left')}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>{t('opt.panel.width')}: {settings.panel.widthPct}</span>
+                <input type="range" min="28" max="40" bind:value={settings.panel.widthPct} oninput={save} />
+              </label>
+            </div>
+          {/if}
+
+          <div class="grid">
+            <label class="field">
+              <span>{t('look.size')}: {Math.round(settings.panel.fontScale * 100)}%</span>
+              <input
+                type="range"
+                min="0.7"
+                max="1.6"
+                step="0.05"
+                bind:value={settings.panel.fontScale}
+                oninput={save}
+              />
+            </label>
+            <label class="field">
+              <span>{t('opt.panel.textBg')}</span>
+              <select bind:value={settings.panel.textBg} onchange={save}>
+                <option value="glass">{t('opt.panel.textBg.glass')}</option>
+                <option value="shadow">{t('opt.panel.textBg.shadow')}</option>
+                <option value="solid">{t('opt.panel.textBg.solid')}</option>
+              </select>
+            </label>
+          </div>
+          <label class="check">
+            <input type="checkbox" bind:checked={settings.panel.hideSiteCaptions} onchange={save} />
+            {t('look.hideSite')}
+          </label>
+        </div>
+        <figure class="preview">
+          <SubtitlePreview panel={settings.panel} />
+          <figcaption class="muted">{t('look.preview')}</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
       <h2>{t('opt.tab.look')}</h2>
       <div class="grid">
         <label class="field">
@@ -119,44 +197,6 @@
             <option value="ru">Русский</option>
             <option value="en">English</option>
           </select>
-        </label>
-        <label class="field">
-          <span>{t('opt.panel.textBg')}</span>
-          <select bind:value={settings.panel.textBg} onchange={save}>
-            <option value="glass">{t('opt.panel.textBg.glass')}</option>
-            <option value="shadow">{t('opt.panel.textBg.shadow')}</option>
-            <option value="solid">{t('opt.panel.textBg.solid')}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>{t('opt.panel.side')}</span>
-          <select bind:value={settings.panel.side} onchange={save}>
-            <option value="right">{t('opt.panel.side.right')}</option>
-            <option value="left">{t('opt.panel.side.left')}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>{t('opt.panel.compact')}</span>
-          <select bind:value={settings.panel.compact} onchange={save}>
-            <option value="auto">{t('opt.panel.compact.auto')}</option>
-            <option value="on">{t('opt.panel.compact.on')}</option>
-            <option value="off">{t('opt.panel.compact.off')}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>{t('opt.panel.width')}: {settings.panel.widthPct}</span>
-          <input type="range" min="28" max="40" bind:value={settings.panel.widthPct} onchange={save} />
-        </label>
-        <label class="field">
-          <span>{t('opt.panel.font')}: {settings.panel.fontScale.toFixed(2)}×</span>
-          <input
-            type="range"
-            min="0.7"
-            max="1.6"
-            step="0.05"
-            bind:value={settings.panel.fontScale}
-            onchange={save}
-          />
         </label>
       </div>
     </section>
@@ -200,6 +240,66 @@
 
   .saved:empty {
     display: none;
+  }
+
+  section + section {
+    margin-top: 16px;
+  }
+
+  .look {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .preview {
+    position: sticky;
+    top: 16px;
+    margin: 0;
+    display: grid;
+    gap: 8px;
+  }
+
+  .choice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .opt {
+    display: grid;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 2px solid var(--line);
+    border-radius: var(--r-m);
+    cursor: pointer;
+  }
+
+  .opt.on {
+    border-color: var(--text);
+  }
+
+  .opt span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .opt input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .opt:has(input:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 860px) {
+    .look {
+      grid-template-columns: 1fr;
+    }
   }
 
   section {

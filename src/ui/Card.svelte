@@ -5,8 +5,6 @@
   import type { MessageKey } from '../i18n';
   import type { OverlayActions } from './actions';
   import type { CardState, OverlayState } from './state.svelte';
-  import Mascot from './brand/Mascot.svelte';
-  import { cardMood } from './brand/moods';
 
   interface Props {
     ui: OverlayState;
@@ -100,7 +98,6 @@
   aria-label={card.type ? ui.t(`type.${card.type}`) : ui.t('card.loading')}
 >
   <div class="head">
-    <Mascot mood={cardMood(card.status, !!card.saved)} size={30} sparks class="card-mascot" />
     {#if card.type}
       <span class="chip">{ui.t(`type.${card.type}`)}</span>
     {:else if busy}
@@ -241,11 +238,6 @@
     gap: 8px;
     margin-bottom: 6px;
     min-height: 24px;
-  }
-
-  .head :global(.card-mascot) {
-    flex: none;
-    margin: -4px 2px -4px -2px;
   }
 
   .chip {

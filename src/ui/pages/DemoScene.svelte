@@ -6,16 +6,16 @@
   import { translate, type MessageKey } from '../../i18n';
   import type { PageKey } from '../../i18n/pages';
   import { explainOnce } from './demo-explain';
-  import Mascot from '../brand/Mascot.svelte';
-  import { cardMood } from '../brand/moods';
 
   interface Props {
     settings: Settings;
     t: (key: PageKey, params?: Record<string, string | number>) => string;
     ready: boolean;
+    /** The page's mascot reacts to the demo (the card has none of its own). */
+    onstate?: (s: 'idle' | 'loading' | 'done' | 'saved' | 'error') => void;
   }
 
-  let { settings, t, ready }: Props = $props();
+  let { settings, t, ready, onstate }: Props = $props();
 
   /** Invented lines (TZ 3.3: no copyrighted dialogue anywhere in the repo). */
   const LINES = [
@@ -65,6 +65,7 @@
     error = '';
     saved = false;
     busy = true;
+    onstate?.('loading');
     const req: ExplainRequest = {
       media: { title: 'WhatchaSay? demo', synopsis: 'Backstage, minutes before a school play starts.' },
       transcriptHash: 'demo-v1',
@@ -83,12 +84,14 @@
         result = r;
         text = r.text;
         busy = false;
+        onstate?.('done');
       },
       onError: (code) => {
         const key = `error.${code}` as MessageKey;
         const msg = translate(settings.uiLang, key);
         error = msg === key ? translate(settings.uiLang, 'error.unknown') : msg;
         busy = false;
+        onstate?.('error');
       },
     });
   }
@@ -108,6 +111,7 @@
       },
     });
     saved = true;
+    onstate?.('saved');
   }
 
   const plain = (s: string) => s.replace(/\*\*/g, '');
@@ -142,7 +146,6 @@
       {#if active?.line === line.id}
         <div class="card" role="status" aria-live="polite" aria-busy={busy}>
           <span class="chead">
-            <Mascot mood={cardMood(error ? 'error' : busy ? 'loading' : 'done', saved)} size={34} sparks />
             {#if result}
               <span class="chip">{translate(settings.uiLang, `type.${result.type}` as MessageKey)}</span>
             {/if}

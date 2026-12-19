@@ -25,9 +25,21 @@
     /** Hide the "paste any key" box (the welcome flow has its own). */
     showPaste?: boolean;
     onConnected?: (id: string) => void;
+    /** Hide the hub's own mascot when the page already has one (one mascot per screen). */
+    showMascot?: boolean;
+    /** Reports the check state, for a mascot that lives outside the hub. */
+    onCheck?: (state: 'idle' | 'checking' | 'ok' | 'error') => void;
   }
 
-  let { settings = $bindable(), t, selected = $bindable(), showPaste = true, onConnected }: Props = $props();
+  let {
+    settings = $bindable(),
+    t,
+    selected = $bindable(),
+    showPaste = true,
+    onConnected,
+    showMascot = true,
+    onCheck,
+  }: Props = $props();
 
   type Check = { state: 'idle' | 'checking' | 'ok' | 'error'; result?: TestResult };
 
@@ -174,6 +186,7 @@
 
   /** The mascot follows the check: thinking, delighted or upset; curious until a provider is set up. */
   const mood = $derived(checkMood(currentCheck.state, ready(current.id)));
+  $effect(() => onCheck?.(currentCheck.state));
 
   const seconds = (ms: number) =>
     (ms / 1000).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 });
@@ -233,7 +246,7 @@
           <h3>{current.name}</h3>
           <p class="muted">{current.blurb[lang]}</p>
         </div>
-        <Mascot {mood} size={56} sparks class="hub-mascot" />
+        {#if showMascot}<Mascot {mood} size={56} sparks class="hub-mascot" />{/if}
       </header>
       {#if current.recommended && !ready(current.id)}
         <p class="reco">{t('hub.recommended')}</p>
