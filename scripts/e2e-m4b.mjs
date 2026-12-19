@@ -90,6 +90,14 @@ export const m4bScenarios = {
       const user = stats.lastBody?.messages?.at(-1)?.content ?? '';
       if (stats.requests <= before || !/Maple Street/.test(user))
         throw new Error(`the request did not name the film: ${user.slice(0, 300)}`);
+      // A click anywhere but the card closes it.
+      stage = 'outside-click';
+      await driver
+        .actions()
+        .move({ origin: await driver.findElement(By.css('video')), x: -250, y: -160 })
+        .click()
+        .perform();
+      await waitFor(ctx, (q) => !q.card, 'card closed by a click outside', 3000);
       return { toast: loaded.toast, native, film: /Also known as "Тихая улица"/.test(user) };
     } catch (e) {
       throw new Error(`${stage}: ${e.message}`, { cause: e });

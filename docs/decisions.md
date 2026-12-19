@@ -455,3 +455,26 @@ explanation gave away a twist; explanations did not always translate the phrase.
 - **hdrezka, "The Social Network".** Not ours to fix: in that player the film has only Russian
   voice-overs, no original track and no subtitles; no subtitle file is ever loaded. Titles that do
   offer "English (Original)" work as before.
+
+## D-030 — Demo with bottom subtitles; the card closes on a click outside; free limits and sign-in
+
+2026-12-19.
+
+- **Demo scene** looks like the real thing: a 16:9 frame, one line at the bottom centre in our
+  subtitle style, the card above the phrase with a tail; lines step with ‹ ›. A click elsewhere or
+  Esc closes the card.
+- **Card on a video** closes on a pointer-down anywhere outside it. A click on a subtitle line opens
+  the next explanation instead; playback is left alone (a click on the video lets the player resume).
+- **Free limits (research, December 2026; third-party reports, Google does not publish them):**
+  Gemini free keys allow about 20 requests a day per flash model and about 500 a day per flash-lite
+  model (3.5 and 3.1 each), so with lite first and the other lite as backup about 1,000 a day.
+  Groq: about 1,000 requests and 200,000 tokens a day per model (tokens bind first with our
+  context). OpenRouter free models: 50 a day, 1,000 after a one-time $10 purchase. Mistral's free
+  Experiment plan: about 1 request a second and 1B tokens a month, phone verification, prompts may
+  be used for training. Chrome's built-in Gemini Nano: free and unlimited on the device, no account,
+  Chrome 138+ for extensions, needs a GPU with more than 4 GB or 16 GB RAM, and 22 GB free disk.
+- **Sign-in instead of keys:** OpenRouter's PKCE sign-in is already supported. Google has no
+  documented per-user sign-in for the Gemini API without a Cloud project. "Sign in with ChatGPT"
+  lets Plus/Pro users spend their plan in partner apps; commercial apps must apply. Grok sign-in
+  works only for SuperGrok / X Premium+ through xAI's own login, without a published partner
+  program.

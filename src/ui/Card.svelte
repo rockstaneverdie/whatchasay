@@ -48,6 +48,26 @@
     };
   }
 
+  /**
+   * Read it, then click anywhere else: the card goes away. Clicks on the card stay with it, and a
+   * click on a subtitle word or line opens the next explanation instead (that handler runs too).
+   * Playback is left as it is: a click on the video lets the player itself resume.
+   */
+  $effect(() => {
+    const card = el;
+    if (!card) return;
+    const onDown = (e: PointerEvent) => {
+      for (const n of e.composedPath()) {
+        if (n === card) return;
+        if (n instanceof Element && (n.classList.contains('line') || n.classList.contains('dialog'))) return;
+      }
+      actions.closeCard(false);
+    };
+    const doc = card.ownerDocument;
+    doc.addEventListener('pointerdown', onDown, true);
+    return () => doc.removeEventListener('pointerdown', onDown, true);
+  });
+
   // FR-I3: above the phrase, flipping/shifting when there is no room. Stays inside the video box.
   $effect(() => {
     const floating = el;

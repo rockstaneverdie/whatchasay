@@ -114,124 +114,154 @@
   }
 
   const plain = (s: string) => s.replace(/\*\*/g, '');
+
+  let current = $state(0);
+  const line = $derived(LINES[current]!);
+
+  function close() {
+    cancel?.();
+    cancel = null;
+    active = null;
+  }
+
+  function show(i: number) {
+    close();
+    current = i;
+  }
+
+  /** A click anywhere but the card (and the words, which open a new one) closes the card. */
+  function onScenePointer(e: PointerEvent) {
+    if (!active) return;
+    const el = e.target as Element;
+    if (el.closest('.card') || el.closest('.group')) return;
+    close();
+  }
 </script>
 
-<div class="scene" class:disabled={!ready}>
-  <div class="frame" aria-hidden="true">
-    <span class="label">{t('wel.try.lead')}</span>
-  </div>
-  <div class="panel">
-    {#each LINES as line (line.id)}
-      <p class="line" class:current={active?.line === line.id}>
-        <span class="speaker">{line.speaker}</span>
-        {#each tokens(line) as group, gi (gi)}
-          {#if group[0]?.mark}
-            <button
-              type="button"
-              class="group hl"
-              disabled={!ready}
-              onclick={() => ask(line.id, group[0]!.mark!)}>{group.map((g) => g.text).join('')}</button
-            >
-          {:else if group[0]?.word}
-            <button
-              type="button"
-              class="group"
-              disabled={!ready}
-              onclick={() => ask(line.id, clean(group[0]!.text))}>{group[0].text}</button
-            >
-          {:else}{group[0]?.text}{/if}
-        {/each}
-      </p>
-      {#if active?.line === line.id}
-        <div class="card" role="status" aria-live="polite" aria-busy={busy}>
-          <span class="chead">
-            {#if result}
-              <span class="chip">{translate(settings.uiLang, `type.${result.type}` as MessageKey)}</span>
-            {/if}
-          </span>
-          {#if error}
-            <p class="err">{error}</p>
-          {:else if !text}
-            <div class="skeleton"><span></span><span class="short"></span></div>
-          {:else}
-            <p>{plain(text)}</p>
-          {/if}
-          {#if result}
-            <button type="button" class="save" class:done={saved} disabled={saved} onclick={save}
-              >{saved ? '✓' : '★'} {translate(settings.uiLang, 'card.toPhrasebook')}</button
-            >
-          {/if}
-        </div>
+<!--
+  Looks like a real video with our subtitles: one line at the bottom centre, the explanation card
+  above the phrase, closed by a click anywhere else.
+-->
+<svelte:window onkeydown={(e) => e.key === 'Escape' && active && close()} />
+
+<!-- svelte-ignore a11y_no_static_element_interactions (a pointer shortcut; Esc closes the card from the keyboard) -->
+<div class="scene" class:disabled={!ready} onpointerdown={onScenePointer}>
+  <span class="label">{t('wel.try.lead')}</span>
+
+  {#if active}
+    <div class="card" role="status" aria-live="polite" aria-busy={busy}>
+      {#if result}
+        <span class="chip">{translate(settings.uiLang, `type.${result.type}` as MessageKey)}</span>
       {/if}
+      {#if error}
+        <p class="err">{error}</p>
+      {:else if !text}
+        <div class="skeleton"><span></span><span class="short"></span></div>
+      {:else}
+        <p>{plain(text)}</p>
+      {/if}
+      {#if result}
+        <button type="button" class="save" class:done={saved} disabled={saved} onclick={save}
+          >{saved ? '✓' : '★'} {translate(settings.uiLang, 'card.toPhrasebook')}</button
+        >
+      {/if}
+      <span class="tail" aria-hidden="true"></span>
+    </div>
+  {/if}
+
+  <p class="line">
+    {#each tokens(line) as group, gi (`${line.id}-${gi}`)}
+      {#if group[0]?.mark}
+        <button
+          type="button"
+          class="group hl"
+          class:focus={active?.focus === group[0].mark}
+          disabled={!ready}
+          onclick={() => ask(line.id, group[0]!.mark!)}>{group.map((g) => g.text).join('')}</button
+        >
+      {:else if group[0]?.word}
+        <button
+          type="button"
+          class="group"
+          disabled={!ready}
+          onclick={() => ask(line.id, clean(group[0]!.text))}>{group[0].text}</button
+        >
+      {:else}{group[0]?.text}{/if}
     {/each}
+  </p>
+
+  <div class="lines">
+    <button
+      type="button"
+      class="nav"
+      aria-label="‹"
+      disabled={current === 0}
+      onclick={() => show(current - 1)}>‹</button
+    >
+    <span>{current + 1} / {LINES.length}</span>
+    <button
+      type="button"
+      class="nav"
+      aria-label="›"
+      disabled={current === LINES.length - 1}
+      onclick={() => show(current + 1)}>›</button
+    >
   </div>
 </div>
 
 <style>
   .scene {
+    position: relative;
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    min-height: 320px;
+    align-content: end;
+    justify-items: center;
+    aspect-ratio: 16 / 9;
+    min-height: 280px;
+    padding: 18px 18px 9%;
     border-radius: var(--r-l);
     overflow: hidden;
-    background: #111113;
-    color: #f4f3ef;
-  }
-
-  .frame {
-    display: grid;
-    align-items: end;
-    padding: 20px;
     background:
-      radial-gradient(120% 90% at 30% 20%, #34302a 0%, transparent 60%),
+      radial-gradient(110% 80% at 30% 25%, #3a342c 0%, transparent 60%),
       linear-gradient(160deg, #1d1c1a, #0b0b0c);
+    color: #f4f3ef;
+    container-type: inline-size;
   }
 
   .label {
+    position: absolute;
+    left: 16px;
+    top: 14px;
     font-size: 13px;
     color: rgba(244, 243, 239, 0.6);
   }
 
-  .panel {
-    display: grid;
-    align-content: center;
-    gap: 14px;
-    padding: 24px 22px;
-    background: rgba(12, 12, 14, 0.72);
-  }
-
+  /* The subtitle line, as on a real video: bottom centre, a soft box hugging the words. */
   .line {
     margin: 0;
-    font-size: 20px;
-    font-weight: 650;
-    line-height: 1.45;
-    color: rgba(244, 243, 239, 0.55);
-  }
-
-  .line.current {
-    color: #f4f3ef;
-  }
-
-  .speaker {
-    display: block;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: rgba(244, 243, 239, 0.45);
+    max-width: 88%;
+    padding: 0.05em 0.4em 0.1em;
+    border-radius: 0.35em;
+    background: rgba(12, 12, 14, 0.62);
+    font-size: clamp(17px, 3.6cqw, 28px);
+    font-weight: 800;
+    line-height: 1.46;
+    text-align: center;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   .group {
     display: inline;
     min-height: 0;
-    padding: 2px 0;
+    padding: 0;
     border: 0;
-    border-radius: 3px;
+    border-radius: 0.15em;
     background: transparent;
     color: inherit;
     font: inherit;
     cursor: help;
-    text-decoration: underline transparent 2px;
-    text-underline-offset: 5px;
+    text-decoration: underline transparent 0.08em;
+    text-underline-offset: 0.16em;
   }
 
   .group,
@@ -242,40 +272,88 @@
   }
 
   .group:hover {
-    text-decoration-color: currentColor;
+    text-decoration-color: var(--accent);
   }
 
+  /* Phrases worth a click are hinted with a thin accent line; the explained one is filled. */
   .group.hl {
-    padding: 0 3px;
-    background: var(--mark);
-    color: var(--on-mark);
+    box-shadow: inset 0 -0.12em 0 var(--accent);
+  }
+
+  .group.hl.focus {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow:
+      0.12em 0 0 var(--accent),
+      -0.12em 0 0 var(--accent);
+  }
+
+  .lines {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: rgba(244, 243, 239, 0.6);
+  }
+
+  .nav {
+    width: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(244, 243, 239, 0.12);
+    color: #f4f3ef;
+    font-size: 16px;
   }
 
   .card {
+    position: relative;
     display: grid;
     gap: 8px;
-    padding: 14px 16px;
-    border-radius: var(--r-m);
-    background: #f4f3ef;
+    width: min(380px, 92%);
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #fbfaf7;
     color: #0d0d0e;
     font-size: 15px;
+    line-height: 1.45;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    animation: pop 0.18s ease both;
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  .tail {
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    background: #fbfaf7;
+    transform: rotate(45deg);
   }
 
   .card p {
     margin: 0;
   }
 
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
   .chip {
     justify-self: start;
-    padding: 0 8px;
-    border-radius: 5px;
-    background: var(--mark);
+    padding: 1px 8px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--on-accent);
     font-size: 12px;
     font-weight: 700;
   }
@@ -312,13 +390,9 @@
     cursor: default;
   }
 
-  @media (max-width: 720px) {
-    .scene {
-      grid-template-columns: 1fr;
-    }
-
-    .frame {
-      min-height: 120px;
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      animation: none;
     }
   }
 </style>
