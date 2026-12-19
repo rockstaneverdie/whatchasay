@@ -165,7 +165,10 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   `);
   await ctx.sleep(900);
   await driver.wait(
-    async () => driver.executeScript("return !!document.querySelector('subtext-overlay').shadowRoot.querySelector('.subs .w')"),
+    async () =>
+      driver.executeScript(
+        "return !!document.querySelector('subtext-overlay').shadowRoot.querySelector('.subs .w')",
+      ),
     5000,
   );
   const words = await shadowFindAll(ctx, '.subs .w');
