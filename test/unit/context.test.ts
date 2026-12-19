@@ -134,11 +134,33 @@ describe('prompt', () => {
     expect(buildVariablePart(req)).toBe(
       [
         'TARGET: [3] Line 3',
+        'POSITION: unknown',
         'BEFORE: [1, 2]   AFTER: [4, 5]',
         `SELECTED: "say 'hi' now"`,
         'MODE: detailed',
       ].join('\n'),
     );
+  });
+
+  it('tells the model how far into the video the line is', () => {
+    const r = buildExplainRequest({
+      track: track(5, 0),
+      cueIndex: 2,
+      media: {},
+      settings,
+      mode: 'short',
+      duration: 3905,
+    });
+    expect(r.position).toEqual({ at: r.position!.at, duration: 3905 });
+    expect(buildVariablePart(r)).toContain(`POSITION: 0:0${Math.floor(r.position!.at)} of 1:05:05`);
+  });
+
+  it('opens every answer with the translation and forbids spoilers from show knowledge', () => {
+    const ru = buildSystemPrompt('ru');
+    expect(ru).toContain('ALWAYS start with the translation');
+    expect(ru).toContain('natural Russian translation');
+    expect(ru).toContain('what something or\n   someone turns out to be');
+    expect(buildSystemPrompt('en-simple')).toContain('a plain English paraphrase');
   });
 
   it('cannot be broken out of by subtitle text with newlines', () => {

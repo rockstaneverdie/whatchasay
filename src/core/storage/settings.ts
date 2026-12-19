@@ -75,7 +75,8 @@ export const DEFAULT_SETTINGS: Settings = {
   outLang: 'ru',
   contextBudgetTokens: 40_000,
   contextWindowCues: 150,
-  onlyPast: false,
+  // No spoilers: the model sees only lines up to the one explained.
+  onlyPast: true,
   panel: {
     // E2E scenarios were written against the side panel; they opt into the bottom layout themselves.
     layout: import.meta.env?.MODE === 'e2e' ? 'side' : 'bottom',

@@ -2,6 +2,18 @@ import { ExplainService } from '../core/ai/explain-service';
 import { frames, route, saveFrames, updateBadge } from '../core/messaging/bg-router';
 import { EXPLAIN_PORT, type BgRequest } from '../core/messaging/types';
 import { sniffer } from '../core/sources/sniffer';
+import { saveSettings } from '../core/storage/settings';
+
+/**
+ * D-029: "only the past" became the default after a model spoiled a twist from later lines. Earlier
+ * installs saved the old default with the rest of their settings, so they get it switched on once.
+ */
+async function spoilerGuardOnce(): Promise<void> {
+  const flag = 'migrated.onlyPast';
+  if ((await browser.storage.local.get(flag))[flag]) return;
+  await saveSettings({ onlyPast: true });
+  await browser.storage.local.set({ [flag]: true });
+}
 
 export default defineBackground(() => {
   // FR-S8: registered in the first turn so the event page wakes for it; a no-op until the user
@@ -17,10 +29,11 @@ export default defineBackground(() => {
     saveFrames();
   });
 
-  // First install: the welcome flow (connect an AI, pick a level, try a demo scene).
+  // First install: the welcome flow (connect an AI, try a demo scene).
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install' && import.meta.env.MODE !== 'e2e')
       void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
+    if (reason === 'update') void spoilerGuardOnce();
     void updateBadge();
   });
   browser.runtime.onStartup?.addListener(() => void updateBadge());

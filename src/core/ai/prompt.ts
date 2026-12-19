@@ -2,11 +2,17 @@ import type { OutLang } from '../storage/settings';
 import type { ExplainRequest, TranscriptLine } from './types';
 
 /** Bump on any change to the wording below; it is part of the cache key (FR-K1). */
-export const PROMPT_VERSION = 'v4-2026-12-19';
+export const PROMPT_VERSION = 'v5-2026-12-19';
 
 const OUT_LANG_DESC: Record<OutLang, string> = {
   ru: 'Russian',
   'en-simple': 'simple English (short sentences, common words)',
+};
+
+/** What opens every answer: the meaning in one go, before any explanation. */
+const TRANSLATION_DESC: Record<OutLang, string> = {
+  ru: 'a natural Russian translation, as a Russian speaker would say it',
+  'en-simple': 'a plain English paraphrase',
 };
 
 /** TZ 8.1, kept verbatim apart from the placeholders. */
@@ -20,7 +26,11 @@ Explain, in {{OUT_LANG_DESC}}, what the viewer is missing: the real meaning IN T
 not a dictionary translation.
 
 Rules:
-1. Be brief: 1-2 sentences, at most ~45 words. If MODE is "detailed": 3-4 sentences.
+0. ALWAYS start with the translation: the selected words (without a selection, the key part of the
+   target line) in **bold**, a dash, then {{TRANSLATION_DESC}} in «» quotes. Example:
+   **Isn't it?** — «Правда же?» Then explain.
+1. Be brief: after the translation, 1-2 sentences, at most ~40 words in all. If MODE is "detailed":
+   3-4 sentences.
 2. Prioritise slang, idioms and phrasal verbs, wordplay and puns, cultural references,
    sarcasm and irony, a character's speaking style or dialect, and grammar that changes meaning.
    Say what it means HERE, who says it and why it matters or is funny.
@@ -28,10 +38,13 @@ Rules:
 4. Never translate word by word. Never output dictionary entries or part-of-speech lists.
 5. Use plain everyday words, as if telling a friend: the meaning first, then in a few words why the
    character says it. Mention tone (rude, ironic, old-fashioned, regional) only when it matters.
-6. NO SPOILERS. Use only transcript lines up to and including the target line. Never reveal
-   later events, even though you may see them.
+6. NO SPOILERS. The viewer is at POSITION and has seen only what came before. Use only transcript
+   lines up to and including the target line. Never reveal what happens later, what something or
+   someone turns out to be, twists, deaths or endings, even if you know the show well and even if
+   later lines are in the transcript. If a line hints at something to come, explain the words only.
 7. If the selection is part of a longer expression, explain the whole expression and name it.
-8. Use what you know about this show or film (characters, setting, running jokes) when it helps;
+8. Use what you know about this show or film (characters, setting, running jokes) only as far as
+   it is established before this moment;
    for a YouTube video use the channel and description. If you are not sure (the joke is visual or audio-based, the reference is obscure, you do not
    know this show), say so briefly, give your best guess, and set CONFIDENCE to low.
    Never invent facts about the show or characters.
@@ -45,7 +58,10 @@ no lists, no brackets or labels around it; **bold** is allowed for the key expre
 @@EXPR: the exact expression you explained, as written in the line`;
 
 export function buildSystemPrompt(outLang: OutLang): string {
-  return SYSTEM_TEMPLATE.replaceAll('{{OUT_LANG_DESC}}', OUT_LANG_DESC[outLang]);
+  return SYSTEM_TEMPLATE.replaceAll('{{OUT_LANG_DESC}}', OUT_LANG_DESC[outLang]).replaceAll(
+    '{{TRANSLATION_DESC}}',
+    TRANSLATION_DESC[outLang],
+  );
 }
 
 /** Data never contains our own line structure: newlines inside a cue become spaces. */
@@ -85,10 +101,20 @@ export function buildVariablePart(req: ExplainRequest): string {
   const focus = req.target.focusText ? `"${oneLine(req.target.focusText).replaceAll('"', "'")}"` : 'none';
   return [
     `TARGET: ${targetLine.replace(/^\[\d+\] /, `[${req.target.cueId}] `)}`,
+    `POSITION: ${req.position ? `${clock(req.position.at)} of ${clock(req.position.duration)}` : 'unknown'}`,
     `BEFORE: [${req.prev.join(', ')}]   AFTER: [${req.next.join(', ')}]`,
     `SELECTED: ${focus}`,
     `MODE: ${req.mode}`,
   ].join('\n');
+}
+
+/** 37 → "0:37", 3900 → "1:05:00". */
+function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
 export function buildUserMessage(req: ExplainRequest): string {

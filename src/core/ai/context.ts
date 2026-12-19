@@ -31,6 +31,8 @@ export interface ContextInput {
   media: MediaInfo;
   settings: Pick<Settings, 'outLang' | 'contextBudgetTokens' | 'contextWindowCues' | 'onlyPast'>;
   mode: ExplainMode;
+  /** The video's length in seconds, when known. */
+  duration?: number;
 }
 
 /** FR-C1…C5: what the model sees for one explanation. */
@@ -83,5 +85,8 @@ export function buildExplainRequest(input: ContextInput): ExplainRequest {
     outLang: settings.outLang,
     mode: input.mode,
     onlyPast: settings.onlyPast,
+    ...(input.duration && Number.isFinite(input.duration)
+      ? { position: { at: target.start, duration: input.duration } }
+      : {}),
   };
 }

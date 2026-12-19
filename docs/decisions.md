@@ -429,3 +429,29 @@ must be as simple as possible.
   the explanation card has a hairline border and a soft shadow. Raspberry stays for the one main
   button and the explained words.
 - Unused interface strings from earlier versions were removed.
+
+## D-029 — First run in steps with an animated how-to; translation first; spoiler guard
+
+2026-12-19. Owner feedback: the one-page start mixed a Gemini block with another Gemini card below
+it, so it was unclear where the key goes; a short video should show where to get a key; an
+explanation gave away a twist; explanations did not always translate the phrase.
+
+- **Three steps.** 1) Choose an AI: Gemini as one large card marked "Recommended · free", the others
+  in a calm grid with their logos and price badges. 2) Key: the animated how-to, then the chosen
+  provider's own card (the hub in a `single` mode without its list or repeated header). 3) Try:
+  the demo, YouTube, keys, and OpenSubtitles folded away. Steps slide in; reduced motion turns that
+  off.
+- **Animated how-to** (`KeyGuide.svelte`): four scenes drawn in our own style, not screenshots of
+  provider sites: sign in on the provider's host, press its create-key button (label per provider,
+  `keyButton` in the catalog), copy the key, paste it into WhatchaSay. Plays once (about 13 s) with
+  a pointer and clicks, can be paused, replayed or stepped through the chapter list beside it; with
+  reduced motion the scenes are still frames. Local servers have no key and skip it.
+- **Translation first** (prompt v5): every answer opens with the selected words in bold, a dash and
+  a natural translation (or a plain English paraphrase), then at most a couple of sentences.
+- **Spoilers.** "Only the past" is now the default (existing installs get it switched on once), so
+  the model never sees later lines. The prompt says where in the video the line is (`POSITION`) and
+  forbids revealing what something turns out to be, twists or endings, even from its own knowledge
+  of the show.
+- **hdrezka, "The Social Network".** Not ours to fix: in that player the film has only Russian
+  voice-overs, no original track and no subtitles; no subtitle file is ever loaded. Titles that do
+  offer "English (Original)" work as before.

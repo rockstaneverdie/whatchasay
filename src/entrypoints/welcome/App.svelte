@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getProvider } from '../../core/ai/catalog';
-  import type { ConnectionStatus, TestResult } from '../../core/ai/connection';
+  import { fly } from 'svelte/transition';
+  import { getProvider, PROVIDERS } from '../../core/ai/catalog';
+  import type { ConnectionStatus } from '../../core/ai/connection';
   import { formatHotkey } from '../../core/player/hotkeys';
   import { sendBg } from '../../core/messaging/types';
   import { loadSecrets, saveSecrets } from '../../core/storage/secrets';
@@ -11,27 +12,30 @@
   import Mascot from '../../ui/brand/Mascot.svelte';
   import type { Mood } from '../../ui/brand/mascot-shapes';
   import DemoScene from '../../ui/pages/DemoScene.svelte';
+  import KeyGuide from '../../ui/pages/KeyGuide.svelte';
   import ProviderHub from '../../ui/pages/ProviderHub.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
   /**
-   * First run, on one page: get a free key, paste it, try a phrase. Everything else (another AI,
-   * OpenSubtitles) is folded away for those who want it.
+   * First run in three short steps: choose an AI (Gemini is recommended because it is free), get
+   * and paste its key with a short animated how-to, try a phrase. OpenSubtitles waits, folded, at
+   * the end for those who want it.
    */
-  const gemini = getProvider('gemini');
+  const STEPS = ['pick', 'connect', 'try'] as const;
   const OS_SIGNUP = 'https://www.opensubtitles.com/en/users/sign_up';
   const OS_CONSUMERS = 'https://www.opensubtitles.com/en/consumers';
+  const featured = PROVIDERS.find((p) => p.recommended) ?? PROVIDERS[0]!;
+  const others = PROVIDERS.filter((p) => p.id !== featured.id);
 
   let settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
   let loaded = $state(false);
+  let step = $state(0);
+  /** Moving back plays the step change the other way. */
+  let dir = $state(1);
+  let chosen = $state(featured.id);
   let status = $state<ConnectionStatus | null>(null);
-  let key = $state('');
   let keyFocused = $state(false);
-  let checking = $state(false);
-  let check = $state<TestResult | null>(null);
-  let showOthers = $state(false);
-  let changing = $state(false);
   let hubState = $state<'idle' | 'checking' | 'ok' | 'error'>('idle');
   let demoState = $state<'idle' | 'loading' | 'done' | 'saved' | 'error'>('idle');
   let osKey = $state('');
@@ -39,26 +43,41 @@
   let osState = $state<'idle' | 'checking' | 'ok' | 'bad'>('idle');
 
   const t = (k: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, k, params);
+  const def = $derived(getProvider(chosen));
   // A saved model means a check passed; a stored key alone proves nothing.
   const connected = $derived(!!status?.configured && !!status?.model);
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** The mascot shows how things go without a word: it looks away while a key is typed. */
   const mood = $derived.by((): Mood | 'hello' => {
+    if (hubState === 'checking' || osState === 'checking' || demoState === 'loading') return 'think';
     if (keyFocused || osFocused) return 'away';
-    if (checking || hubState === 'checking' || osState === 'checking' || demoState === 'loading')
-      return 'think';
     if (demoState === 'done') return 'aha';
-    if (demoState === 'saved') return 'happy';
-    if ((check && !check.ok) || hubState === 'error' || osState === 'bad' || demoState === 'error')
-      return 'oops';
-    if (check?.ok || hubState === 'ok') return 'happy';
-    return connected ? 'curious' : 'hello';
+    if (demoState === 'saved' || hubState === 'ok') return 'happy';
+    if (hubState === 'error' || osState === 'bad' || demoState === 'error') return 'oops';
+    if (step === 0) return 'hello';
+    return connected ? 'happy' : 'curious';
   });
+
+  const heading = $derived(
+    step === 0
+      ? { title: t('w.pick.title'), lead: t('w.pick.lead') }
+      : step === 1
+        ? {
+            title: t('w.connect.title', { name: def.name }),
+            lead: def.needsKey ? t('w.connect.lead') : t('w.connect.leadLocal'),
+          }
+        : { title: t('w.try.title'), lead: t('w.try.lead') },
+  );
 
   onMount(async () => {
     settings = await loadSettings();
     applyPageTheme(settings.theme, settings.uiLang);
     await refresh();
+    if (connected && status) {
+      chosen = status.active;
+      step = 2;
+    }
     const s = await loadSecrets();
     if (s.osApiKey) {
       osKey = s.osApiKey;
@@ -68,27 +87,24 @@
   });
 
   $effect(() => {
-    document.title = `WhatchaSay? — ${connected ? t('w.try.title') : t('w.ai.title')}`;
+    document.title = `WhatchaSay? — ${heading.title}`;
   });
 
   async function refresh() {
     status = await sendBg({ type: 'provider/status' }).catch(() => null);
   }
 
-  async function checkGemini() {
-    const k = key.trim();
-    if (!k) return;
+  function goto(i: number) {
+    dir = i < step ? -1 : 1;
+    step = i;
+    hubState = 'idle';
     keyFocused = false;
-    checking = true;
-    check = null;
-    await saveSecrets({ keys: { gemini: k } });
-    check = await sendBg({ type: 'provider/test', id: 'gemini', activate: true }).catch(
-      (e: unknown): TestResult => ({ ok: false, code: 'unknown', message: String(e) }),
-    );
-    checking = false;
-    settings = await loadSettings();
-    await refresh();
-    if (check.ok) changing = false;
+    scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  function choose(id: string) {
+    chosen = id;
+    goto(1);
   }
 
   async function checkOs() {
@@ -108,18 +124,8 @@
     applyPageTheme(settings.theme, settings.uiLang);
   }
 
-  function geminiError(r: Extract<TestResult, { ok: false }>): string {
-    const map: Record<string, PageKey> = {
-      'bad-key': 'conn.err.bad-key',
-      'rate-limit': 'conn.err.rate-limit',
-      'day-limit': 'conn.err.day-limit',
-      network: 'conn.err.network',
-      timeout: 'conn.err.timeout',
-      'bad-model': 'conn.err.bad-model',
-      server: 'conn.err.server',
-      'no-key': 'conn.err.no-key',
-    };
-    return map[r.code] ? t(map[r.code]!) : t('conn.err.other', { msg: r.message || r.code });
+  function badge(id: string): string {
+    return t(`hub.badge.${getProvider(id).badge}` as PageKey);
   }
 </script>
 
@@ -137,147 +143,164 @@
   </header>
 
   {#if loaded}
+    <ol class="stepper" aria-label={t('w.steps')}>
+      {#each STEPS as s, i (s)}
+        <li class:on={i === step} class:past={i < step}>
+          <button
+            type="button"
+            disabled={i > step && !(i === 2 && connected)}
+            aria-current={i === step ? 'step' : undefined}
+            onclick={() => goto(i)}
+          >
+            <span class="dot">{i < step ? '✓' : i + 1}</span>{t(`w.step.${s}` as PageKey)}
+          </button>
+        </li>
+      {/each}
+    </ol>
+
     <main>
       <div class="intro">
-        <div class="face"><Mascot {mood} size={92} follow react sparks label="WhatchaSay?" /></div>
+        <div class="face"><Mascot {mood} size={84} follow react sparks label="WhatchaSay?" /></div>
         <div>
-          <h1>{connected ? t('w.try.title') : t('w.ai.title')}</h1>
-          <p class="muted">{connected ? t('w.try.lead') : t('w.ai.lead')}</p>
+          <h1>{heading.title}</h1>
+          <p class="muted">{heading.lead}</p>
         </div>
       </div>
 
-      {#if connected && status && !changing}
-        {@const def = getProvider(status.active)}
-        <p class="done-row">
-          <ProviderTile {def} size={28} />
-          <span>{def.name}</span>
-          <span class="ok">✓ {t('w.ai.connected')}</span>
-          <button type="button" class="link" onclick={() => (changing = true)}>{t('w.ai.change')}</button>
-        </p>
-      {:else}
-        <section class="card">
-          <ol class="todo">
-            <li>
-              <span>{t('w.ai.1')}</span>
-              <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
-                >{t('w.ai.1.btn')} ↗</a
-              >
-            </li>
-            <li>
-              <span>{t('w.ai.2')}</span>
-              <div class="keyrow">
-                <input
-                  type="password"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="AIza… / AQ.…"
-                  aria-label="Gemini API key"
-                  bind:value={key}
-                  onfocus={() => (keyFocused = true)}
-                  onblur={() => (keyFocused = false)}
-                  onpaste={() => setTimeout(() => void checkGemini(), 0)}
-                  onkeydown={(e) => e.key === 'Enter' && checkGemini()}
-                />
-                <button type="button" disabled={!key.trim() || checking} onclick={checkGemini}
-                  >{checking ? t('hub.checking') : t('hub.check')}</button
-                >
-              </div>
-              <p class="result" role="status" aria-live="polite">
-                {#if check?.ok}
-                  <span class="ok">✓ {t('w.ai.connected')}</span>
-                  {#if check.degraded}<span class="muted">{t('hub.degraded')}</span>{/if}
-                {:else if check && !check.ok}
-                  <span class="err">{geminiError(check)}</span>
-                {/if}
-              </p>
-            </li>
-          </ol>
+      {#key step}
+        <div class="stage" in:fly={{ x: reduced ? 0 : 28 * dir, duration: reduced ? 0 : 260 }}>
+          {#if step === 0}
+            <button
+              type="button"
+              class="featured"
+              class:on={chosen === featured.id}
+              onclick={() => choose(featured.id)}
+            >
+              <ProviderTile def={featured} size={52} />
+              <span class="text">
+                <span class="name">{featured.name} <span class="reco">{t('w.pick.reco')}</span></span>
+                <span class="muted">{featured.blurb[settings.uiLang]}</span>
+              </span>
+              <span class="go" aria-hidden="true">→</span>
+            </button>
 
-          <details bind:open={showOthers}>
-            <summary>{t('w.ai.other')}</summary>
-            {#if showOthers}
-              <div class="others">
-                <ProviderHub
-                  bind:settings
-                  {t}
-                  showMascot={false}
-                  onCheck={(s) => (hubState = s)}
-                  onConnected={() => refresh()}
-                />
-              </div>
+            <p class="others-title">{t('w.pick.others')}</p>
+            <div class="grid">
+              {#each others as p (p.id)}
+                <button type="button" class="choice" class:on={chosen === p.id} onclick={() => choose(p.id)}>
+                  <ProviderTile def={p} size={30} />
+                  <span class="name">{p.name}</span>
+                  <span class="muted small">{badge(p.id)}</span>
+                </button>
+              {/each}
+            </div>
+          {:else if step === 1}
+            {#if def.needsKey && def.keyUrl}
+              <section class="card">
+                <KeyGuide {def} {t} />
+              </section>
             {/if}
-          </details>
-        </section>
-      {/if}
-
-      {#if connected}
-        <section class="card">
-          <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
-        </section>
-
-        <div class="next">
-          <p>{t('w.done.text')}</p>
-          <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
-            >{t('w.done.youtube')} ↗</a
-          >
-        </div>
-        <p class="keys muted" aria-label={t('w.keys')}>
-          <kbd>Space</kbd>
-          {t('w.key.space')} · <kbd>{formatHotkey(settings.hotkeys.save)}</kbd>
-          {t('w.key.s')} · <kbd>{formatHotkey(settings.hotkeys.explain)}</kbd>
-          {t('w.key.e')}
-        </p>
-
-        <!-- For those who want it: subtitles for films that come without them. -->
-        <details class="extra">
-          <summary>{t('w.subs.title')}</summary>
-          <p class="muted">{t('w.subs.lead')}</p>
-          <ol class="todo">
-            <li>
-              <span>{t('w.subs.1')}</span>
-              <a class="btn" href={OS_SIGNUP} target="_blank" rel="noopener noreferrer"
-                >{t('w.subs.1.btn')} ↗</a
-              >
-            </li>
-            <li>
-              <span>{t('w.subs.2')}</span>
-              <a class="btn" href={OS_CONSUMERS} target="_blank" rel="noopener noreferrer"
-                >{t('w.subs.2.btn')} ↗</a
-              >
-            </li>
-            <li>
-              <span>{t('w.subs.3')}</span>
-              <div class="keyrow">
-                <input
-                  type="password"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-label="OpenSubtitles API key"
-                  bind:value={osKey}
-                  onfocus={() => (osFocused = true)}
-                  onblur={() => (osFocused = false)}
-                  onpaste={() => setTimeout(() => void checkOs(), 0)}
-                  onkeydown={(e) => e.key === 'Enter' && checkOs()}
-                />
-                <button type="button" disabled={!osKey.trim() || osState === 'checking'} onclick={checkOs}
-                  >{t('w.subs.check')}</button
+            <ProviderHub
+              bind:settings
+              {t}
+              selected={chosen}
+              single
+              showPaste={false}
+              showMascot={false}
+              onCheck={(s) => (hubState = s)}
+              onKeyFocus={(f) => (keyFocused = f)}
+              onConnected={() => refresh()}
+            />
+            <nav class="nav">
+              <button type="button" class="ghost" onclick={() => goto(0)}>← {t('w.back')}</button>
+              <span class="right">
+                {#if !connected}
+                  <button type="button" class="ghost" onclick={() => goto(2)}>{t('w.skip')}</button>
+                {/if}
+                <button type="button" class:mark={connected} disabled={!connected} onclick={() => goto(2)}
+                  >{t('w.next')} →</button
                 >
-              </div>
-              <p class="result" role="status" aria-live="polite">
-                {#if osState === 'ok'}<span class="ok">✓ {t('w.subs.ok')}</span>{/if}
-                {#if osState === 'bad'}<span class="err">{t('w.subs.bad')}</span>{/if}
+              </span>
+            </nav>
+          {:else}
+            {#if connected && status}
+              {@const active = getProvider(status.active)}
+              <p class="done-row">
+                <ProviderTile def={active} size={26} />
+                <span>{active.name}</span>
+                <span class="ok">✓ {t('w.ai.connected')}</span>
+                <button type="button" class="link" onclick={() => goto(0)}>{t('w.change')}</button>
               </p>
-            </li>
-          </ol>
-        </details>
-      {/if}
+            {/if}
+            <section class="card">
+              <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
+            </section>
+
+            <div class="next">
+              <p>{t('w.done.text')}</p>
+              <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
+                >{t('w.done.youtube')} ↗</a
+              >
+            </div>
+            <p class="keys muted" aria-label={t('w.keys')}>
+              <kbd>Space</kbd>
+              {t('w.key.space')} · <kbd>{formatHotkey(settings.hotkeys.save)}</kbd>
+              {t('w.key.s')} · <kbd>{formatHotkey(settings.hotkeys.explain)}</kbd>
+              {t('w.key.e')}
+            </p>
+
+            <!-- For those who want it: subtitles for films that come without them. -->
+            <details class="extra">
+              <summary>{t('w.subs.title')}</summary>
+              <p class="muted">{t('w.subs.lead')}</p>
+              <ol class="todo">
+                <li>
+                  <span>{t('w.subs.1')}</span>
+                  <a class="btn" href={OS_SIGNUP} target="_blank" rel="noopener noreferrer"
+                    >{t('w.subs.1.btn')} ↗</a
+                  >
+                </li>
+                <li>
+                  <span>{t('w.subs.2')}</span>
+                  <a class="btn" href={OS_CONSUMERS} target="_blank" rel="noopener noreferrer"
+                    >{t('w.subs.2.btn')} ↗</a
+                  >
+                </li>
+                <li>
+                  <span>{t('w.subs.3')}</span>
+                  <div class="keyrow">
+                    <input
+                      type="password"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label="OpenSubtitles API key"
+                      bind:value={osKey}
+                      onfocus={() => (osFocused = true)}
+                      onblur={() => (osFocused = false)}
+                      onpaste={() => setTimeout(() => void checkOs(), 0)}
+                      onkeydown={(e) => e.key === 'Enter' && checkOs()}
+                    />
+                    <button type="button" disabled={!osKey.trim() || osState === 'checking'} onclick={checkOs}
+                      >{t('w.subs.check')}</button
+                    >
+                  </div>
+                  <p class="result" role="status" aria-live="polite">
+                    {#if osState === 'ok'}<span class="ok">✓ {t('w.subs.ok')}</span>{/if}
+                    {#if osState === 'bad'}<span class="err">{t('w.subs.bad')}</span>{/if}
+                  </p>
+                </li>
+              </ol>
+            </details>
+          {/if}
+        </div>
+      {/key}
     </main>
   {/if}
 </div>
 
 <style>
   .page {
-    max-width: 760px;
+    max-width: 820px;
     margin: 0 auto;
     padding: 24px 24px 80px;
   }
@@ -303,7 +326,6 @@
     min-height: 30px;
     padding: 2px 10px;
     font-size: 13px;
-    box-shadow: none;
   }
 
   .lang .on {
@@ -312,23 +334,89 @@
     color: var(--bg);
   }
 
+  /* Three quiet steps joined by a line; the current one is filled. */
+  .stepper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stepper li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stepper li + li::before {
+    content: '';
+    width: 28px;
+    height: 1.5px;
+    background: var(--line);
+  }
+
+  .stepper li.past + li::before,
+  .stepper li.on::before {
+    background: var(--text);
+  }
+
+  .stepper button {
+    min-height: 34px;
+    padding: 2px 6px 2px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .stepper button:disabled {
+    opacity: 1;
+  }
+
+  .stepper .on button {
+    color: var(--text);
+  }
+
+  .dot {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: 12px;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+
+  .on .dot,
+  .past .dot {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--bg);
+  }
+
   main {
     display: grid;
-    gap: 20px;
-    margin-top: 40px;
+    gap: 22px;
+    margin-top: 28px;
   }
 
   .intro {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 20px;
+    gap: 18px;
     align-items: center;
   }
 
   .face {
     display: grid;
     place-items: center;
-    width: 104px;
+    width: 96px;
     color: var(--text);
   }
 
@@ -342,13 +430,111 @@
     margin: 0;
   }
 
+  .stage {
+    display: grid;
+    gap: 18px;
+  }
+
+  /* Step 1: the recommended AI as one large choice, the others as a calm grid. */
+  .featured {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    align-items: center;
+    min-height: 0;
+    padding: 18px 20px;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .featured.on {
+    border-color: var(--text);
+  }
+
+  .featured .text {
+    display: grid;
+    gap: 4px;
+  }
+
+  .featured .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .reco {
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 12.5px;
+    font-weight: 750;
+  }
+
+  .go {
+    font-size: 20px;
+    color: var(--muted);
+  }
+
+  .others-title {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+
+  .choice {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 52px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    text-align: left;
+    font-weight: 650;
+  }
+
+  .choice.on {
+    border-color: var(--text);
+  }
+
+  .small {
+    font-size: 12.5px;
+  }
+
   .card {
     display: grid;
     gap: 16px;
-    padding: 22px 24px;
+    padding: 20px 22px;
     border: 1px solid var(--line);
     border-radius: 18px;
     background: var(--surface);
+  }
+
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .right {
+    display: flex;
+    gap: 8px;
   }
 
   .todo {
@@ -427,25 +613,17 @@
     padding: 0;
     border: 0;
     background: none;
-    box-shadow: none;
     color: var(--muted);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  details {
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-  }
-
   details.extra {
     display: grid;
     gap: 12px;
-  }
-
-  details.extra[open] {
-    padding-bottom: 4px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
   }
 
   details.extra > p,
@@ -457,10 +635,6 @@
     cursor: pointer;
     font-weight: 650;
     color: var(--muted);
-  }
-
-  .others {
-    margin-top: 14px;
   }
 
   .next {
@@ -479,6 +653,10 @@
     .intro {
       grid-template-columns: 1fr;
       justify-items: start;
+    }
+
+    .stepper li + li::before {
+      width: 10px;
     }
   }
 </style>

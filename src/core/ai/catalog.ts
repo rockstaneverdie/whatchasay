@@ -21,6 +21,8 @@ export interface ProviderDef {
   signupUrl?: string;
   /** The page where the key is created. */
   keyUrl?: string;
+  /** The label of the button that creates a key on that page, for the animated guide. */
+  keyButton?: string;
   /** Local servers: where to download the app. */
   installUrl?: string;
   needsKey: boolean;
@@ -52,6 +54,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     signupUrl: 'https://aistudio.google.com/',
     keyUrl: 'https://aistudio.google.com/apikey',
+    keyButton: 'Create API key',
     needsKey: true,
     // Classic keys start with AIza; AI Studio also issues keys starting with AQ. (seen 2026-12).
     keyPattern: /^(?:AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_.-]{20,})$/,
@@ -83,6 +86,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     signupUrl: 'https://openrouter.ai/sign-up',
     keyUrl: 'https://openrouter.ai/settings/keys',
+    keyButton: 'Create Key',
     needsKey: true,
     keyPattern: /^sk-or-[0-9A-Za-z_-]{20,}$/,
     keyPlaceholder: 'sk-or-v1-…',
@@ -107,6 +111,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.groq.com/openai/v1',
     signupUrl: 'https://console.groq.com/',
     keyUrl: 'https://console.groq.com/keys',
+    keyButton: 'Create API Key',
     needsKey: true,
     keyPattern: /^gsk_[0-9A-Za-z]{20,}$/,
     keyPlaceholder: 'gsk_…',
@@ -125,6 +130,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.openai.com/v1',
     signupUrl: 'https://platform.openai.com/signup',
     keyUrl: 'https://platform.openai.com/api-keys',
+    keyButton: 'Create new secret key',
     needsKey: true,
     keyPattern: /^sk-(?:proj-|svcacct-|admin-)?[0-9A-Za-z_-]{20,}$/,
     keyPlaceholder: 'sk-proj-…',
@@ -140,6 +146,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.anthropic.com/v1',
     signupUrl: 'https://platform.claude.com/',
     keyUrl: 'https://platform.claude.com/settings/keys',
+    keyButton: 'Create Key',
     needsKey: true,
     keyPattern: /^sk-ant-[0-9A-Za-z_-]{20,}$/,
     keyPlaceholder: 'sk-ant-…',
@@ -157,6 +164,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.deepseek.com/v1',
     signupUrl: 'https://platform.deepseek.com/sign_up',
     keyUrl: 'https://platform.deepseek.com/api_keys',
+    keyButton: 'Create new API key',
     needsKey: true,
     keyPattern: /^sk-[0-9a-f]{32}$/,
     keyPlaceholder: 'sk-…',
@@ -171,6 +179,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.mistral.ai/v1',
     signupUrl: 'https://console.mistral.ai/',
     keyUrl: 'https://console.mistral.ai/api-keys',
+    keyButton: 'Create new key',
     needsKey: true,
     badge: 'free',
     preferredModels: ['mistral-small-latest', 'mistral-medium-latest', /latest$/],
@@ -187,6 +196,7 @@ export const PROVIDERS: readonly ProviderDef[] = [
     baseUrl: 'https://api.x.ai/v1',
     signupUrl: 'https://accounts.x.ai/sign-up',
     keyUrl: 'https://console.x.ai/',
+    keyButton: 'Create API key',
     needsKey: true,
     keyPattern: /^xai-[0-9A-Za-z]{20,}$/,
     keyPlaceholder: 'xai-…',

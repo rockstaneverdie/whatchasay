@@ -29,6 +29,10 @@
     showMascot?: boolean;
     /** Reports the check state, for a mascot that lives outside the hub. */
     onCheck?: (state: 'idle' | 'checking' | 'ok' | 'error') => void;
+    /** Only the selected provider's card, without the list (the welcome flow picks it first). */
+    single?: boolean;
+    /** The key field got or lost focus (a mascot outside the hub looks away meanwhile). */
+    onKeyFocus?: (focused: boolean) => void;
   }
 
   let {
@@ -39,6 +43,8 @@
     onConnected,
     showMascot = true,
     onCheck,
+    single = false,
+    onKeyFocus,
   }: Props = $props();
 
   type Check = { state: 'idle' | 'checking' | 'ok' | 'error'; result?: TestResult };
@@ -215,41 +221,46 @@
     </label>
   {/if}
 
-  <div class="split">
-    <div class="list" role="tablist" aria-label={t('hub.others')} aria-orientation="vertical">
-      {#each PROVIDERS as def (def.id)}
-        <button
-          type="button"
-          role="tab"
-          class="pick"
-          class:on={current.id === def.id}
-          aria-selected={current.id === def.id}
-          onclick={() => (selected = def.id)}
-        >
-          <ProviderTile {def} size={32} />
-          <span class="name">{def.name}</span>
-          {#if status?.active === def.id && ready(def.id)}
-            <span class="tag mark">{t('hub.active')}</span>
-          {:else if ready(def.id) && def.needsKey}
-            <span class="tag">{t('hub.ready')}</span>
-          {:else if def.recommended}
-            <span class="tag soft">{t('hub.badge.free')}</span>
-          {:else}
-            <span class="badge">{t(`hub.badge.${def.badge}` as PageKey)}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
+  <div class="split" class:single>
+    {#if !single}
+      <div class="list" role="tablist" aria-label={t('hub.others')} aria-orientation="vertical">
+        {#each PROVIDERS as def (def.id)}
+          <button
+            type="button"
+            role="tab"
+            class="pick"
+            class:on={current.id === def.id}
+            aria-selected={current.id === def.id}
+            onclick={() => (selected = def.id)}
+          >
+            <ProviderTile {def} size={32} />
+            <span class="name">{def.name}</span>
+            {#if status?.active === def.id && ready(def.id)}
+              <span class="tag mark">{t('hub.active')}</span>
+            {:else if ready(def.id) && def.needsKey}
+              <span class="tag">{t('hub.ready')}</span>
+            {:else if def.recommended}
+              <span class="tag soft">{t('hub.badge.free')}</span>
+            {:else}
+              <span class="badge">{t(`hub.badge.${def.badge}` as PageKey)}</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
 
-    <div class="card" role="tabpanel" aria-label={current.name}>
-      <header>
-        <ProviderTile def={current} size={52} />
-        <div class="title">
-          <h3>{current.name}</h3>
-          <p class="muted">{current.blurb[lang]}</p>
-        </div>
-      </header>
-      {#if current.recommended && !ready(current.id)}
+    <div class="card" role={single ? undefined : 'tabpanel'} aria-label={current.name}>
+      <!-- In the welcome flow the page heading already names the provider. -->
+      {#if !single}
+        <header>
+          <ProviderTile def={current} size={52} />
+          <div class="title">
+            <h3>{current.name}</h3>
+            <p class="muted">{current.blurb[lang]}</p>
+          </div>
+        </header>
+      {/if}
+      {#if current.recommended && !ready(current.id) && !single}
         <p class="reco">{t('hub.recommended')}</p>
       {/if}
       {#if status?.active === current.id && ready(current.id)}
@@ -331,6 +342,8 @@
                 placeholder={current.keyPlaceholder ?? ''}
                 bind:value={keys[current.id]}
                 onpaste={() => onPaste(current.id)}
+                onfocus={() => onKeyFocus?.(true)}
+                onblur={() => onKeyFocus?.(false)}
               />
               <button
                 type="button"
@@ -452,6 +465,10 @@
     grid-template-columns: minmax(250px, 290px) minmax(0, 1fr);
     gap: 18px;
     align-items: start;
+  }
+
+  .split.single {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .list {

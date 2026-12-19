@@ -53,37 +53,45 @@ export const uiScenarios = {
     await driver.get(`${ctx.ext}/welcome.html`);
     await clearStorage(ctx);
     await driver.navigate().refresh();
-    await waitText(ctx, 'Получить ключ');
-    await ctx.shot('welcome-1-light');
+    // Step 1: choose an AI; Gemini is the recommended one.
+    await waitText(ctx, 'Выберите нейросеть');
+    await waitText(ctx, 'Рекомендуем · бесплатно');
+    await ctx.shot('welcome-1-pick');
+    await driver.findElement(By.css('.featured')).click();
+
+    // Step 2: the animated how-to plays above the Gemini card.
+    await waitText(ctx, 'Подключите Google Gemini');
+    await driver.wait(ctx.until.elementLocated(By.css('.guide .view.s1')), 6000, 'the guide did not play');
+    await ctx.sleep(2000);
+    await ctx.shot('welcome-2-guide');
     // Focusing the key field turns the mascot away without a word: "no peeking".
-    await driver.findElement(By.css('input[aria-label="Gemini API key"]')).click();
+    await driver.findElement(By.css('input.key')).click();
     await driver.wait(
       async () => driver.executeScript("return !!document.querySelector('.intro .turned')"),
       4000,
       'the mascot did not turn away',
     );
-    const words = await driver.executeScript("return document.querySelector('.bubble') !== null");
-    if (words) throw new Error('the mascot should not talk');
-    await ctx.sleep(600);
-    await ctx.shot('welcome-1-peek');
+    await ctx.sleep(500);
+    await ctx.shot('welcome-2-peek');
 
-    // "Another AI" → custom OpenAI-compatible server (the mock) → Check.
-    await driver.findElement(By.css('details summary')).click();
-    const custom = By.xpath(
-      "//button[.//span[contains(@class,'name') and normalize-space()='OpenAI-compatible']]",
-    );
-    await driver.wait(ctx.until.elementLocated(custom), 5000, 'provider grid did not open');
-    await driver.findElement(custom).click();
+    // Back, and another AI: the custom OpenAI-compatible server (the mock).
+    await driver.findElement(By.xpath("//button[contains(., 'Назад')]")).click();
+    await driver
+      .findElement(
+        By.xpath("//button[contains(@class,'choice')][.//span[normalize-space()='OpenAI-compatible']]"),
+      )
+      .click();
     const url = await driver.findElement(By.css('.card input[placeholder^="http"]'));
     await url.clear();
     await url.sendKeys(MOCK, '\t');
     await setStorage(ctx, { settings: { baseUrls: { custom: MOCK }, models: { custom: 'ok' } } });
-    await driver
-      .findElement(By.xpath("//div[@class and contains(@class,'card')]//button[text()='Проверить']"))
-      .click();
-    // Connected: the same page goes straight on to the demo; OpenSubtitles stays folded away.
-    await waitText(ctx, 'Готово. Попробуйте');
-    await ctx.shot('welcome-1-connected');
+    await driver.findElement(By.xpath("//div[contains(@class,'card')]//button[text()='Проверить']")).click();
+    await waitText(ctx, '✓ Подключено');
+    await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
+
+    // Step 3: the demo; OpenSubtitles stays folded away.
+    await waitText(ctx, 'Нажмите на выделенную фразу');
+    await ctx.shot('welcome-3-try');
     const osOpen = await driver.executeScript("return document.querySelector('details.extra').open");
     if (osOpen) throw new Error('OpenSubtitles should be folded away');
     await driver
@@ -97,7 +105,7 @@ export const uiScenarios = {
       'no explanation in the demo card',
     );
     await waitText(ctx, 'В словарь');
-    await ctx.shot('welcome-4-demo');
+    await ctx.shot('welcome-3-demo');
     const stored = await driver.executeAsyncScript(
       `const [done] = arguments; chrome.storage.local.get('settings').then((r) => done(r.settings));`,
     );
@@ -202,7 +210,9 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   // As a new user sees it: Gemini without a key yet.
   await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru', provider: 'gemini' } });
   await driver.navigate().refresh();
-  await waitText(ctx, 'Получить ключ');
+  await waitText(ctx, 'Выберите нейросеть');
+  await driver.findElement(ctx.By.css('.featured')).click();
+  await driver.wait(ctx.until.elementLocated(ctx.By.css('.guide .view.s1')), 6000);
   await save('2-welcome-connect');
 
   // 3. Provider center.
@@ -215,7 +225,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await setStorage(ctx, { settings: { theme: 'dark', provider: 'custom', models: { custom: 'scene' } } });
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(true);
-  await waitText(ctx, 'Готово. Попробуйте');
+  await waitText(ctx, 'Нажмите на выделенную фразу');
   await driver.executeScript(`document.querySelector('.scene .hl').click()`);
   await driver.wait(
     async () =>

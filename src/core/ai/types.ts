@@ -35,6 +35,8 @@ export interface ExplainRequest {
   outLang: OutLang;
   mode: ExplainMode;
   onlyPast: boolean;
+  /** Where the target line is in the video, so the model knows how much the viewer has seen. */
+  position?: { at: number; duration: number };
 }
 
 export interface ExplainResult {

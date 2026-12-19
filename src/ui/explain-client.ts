@@ -90,6 +90,7 @@ export class ExplainClient {
         onlyPast: s.onlyPast,
       },
       mode,
+      duration: video.duration,
     });
     const reqId = ++this.seq;
     this.state.card = {
