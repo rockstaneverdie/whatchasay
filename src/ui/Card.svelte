@@ -29,6 +29,7 @@
   let moreOpen = $state(false);
 
   const segments = $derived(splitBold(card.text.trim()));
+  const phrase = $derived(card.expr ?? card.target.focusText ?? '');
   const busy = $derived(card.status === 'loading' || card.status === 'streaming');
   const confLevel = $derived(card.confidence === 'high' ? 3 : card.confidence === 'medium' ? 2 : 1);
 
@@ -177,16 +178,34 @@
           >
         {/if}
       </div>
-    {:else if card.status === 'loading' && !card.text}
+    {:else if card.status === 'loading' && !card.text && !card.meaning}
       {#if card.retryInSec}
         <p class="muted">{ui.t('card.retrying', { s: card.retryInSec })}</p>
       {/if}
       <div class="skeleton" aria-hidden="true"><span></span><span></span><span class="short"></span></div>
     {:else}
-      <p class="text">
-        {#each segments as seg, i (i)}{#if seg.bold}<strong>{seg.text}</strong
-            >{:else}{seg.text}{/if}{/each}{#if busy}<span class="caret"></span>{/if}
-      </p>
+      <!-- First the translation: word for word when it differs, then what it really means here. -->
+      {#if card.meaning || card.literal}
+        <div class="quick">
+          {#if phrase}<span class="phrase">{phrase}</span>{/if}
+          {#if card.literal}
+            <span class="literal"><span class="lbl">{ui.t('card.literal')}</span> «{card.literal}»</span>
+          {/if}
+          {#if card.meaning}<span class="meaning">«{card.meaning}»</span>{/if}
+        </div>
+      {/if}
+      <!-- A plain phrase needs no explanation once its translation is there. -->
+      {#if (card.text && !(card.type === 'literal' && card.meaning)) || (busy && !card.meaning)}
+        <p class="text">
+          {#each segments as seg, i (i)}{#if seg.bold}<strong>{seg.text}</strong
+              >{:else}{seg.text}{/if}{/each}{#if busy}<span class="caret"></span>{/if}
+        </p>
+      {/if}
+      {#if card.result?.examples?.length}
+        <ul class="examples">
+          {#each card.result.examples as ex, i (i)}<li>{ex}</li>{/each}
+        </ul>
+      {/if}
     {/if}
   </div>
 
@@ -358,6 +377,41 @@
     cursor: pointer;
     color: var(--text-muted);
     padding: 0 2px;
+  }
+
+  .quick {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 6px;
+  }
+
+  .phrase {
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .literal {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .lbl {
+    font-weight: 700;
+  }
+
+  .meaning {
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+
+  .examples {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 0 0 0 16px;
+    font-size: 13.5px;
+    color: var(--text-muted);
   }
 
   .text {

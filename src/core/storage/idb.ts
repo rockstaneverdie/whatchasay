@@ -27,6 +27,9 @@ export interface CachedExplanation {
   type: ExplainType;
   confidence: Confidence;
   expr?: string;
+  literal?: string;
+  meaning?: string;
+  examples?: string[];
   model: string;
   createdAt: number;
   lastAccess: number;
@@ -53,6 +56,10 @@ export interface SavedPhrase {
   phrase: string;
   cueText: string;
   explanation: string;
+  /** The short translation in context (prompt v6 on); older phrases have only the explanation. */
+  meaning?: string;
+  literal?: string;
+  examples?: string[];
   type: ExplainType;
   show: string;
   time: number;

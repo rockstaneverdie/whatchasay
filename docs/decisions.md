@@ -478,3 +478,29 @@ explanation gave away a twist; explanations did not always translate the phrase.
   lets Plus/Pro users spend their plan in partner apps; commercial apps must apply. Grok sign-in
   works only for SuperGrok / X Premium+ through xAI's own login, without a published partner
   program.
+
+## D-031 — Word for word, then the meaning; "More" with examples; Anki export
+
+2026-12-19. Owner request: show the literal translation first and then what the phrase really
+means; skip the full explanation when a word simply translates (but translate it for this
+context); think about "Tell me more"; export word, meaning and translation to Anki nicely.
+
+- **Answer shape (prompt v6).** `@@LITERAL:` (word for word, "-" when it adds nothing) and
+  `@@MEANING:` (a natural translation right for this scene) come first, then at most a couple of
+  sentences of why, then the meta lines. A literal phrase gets no explanation. The parser reports
+  the two lines as soon as they arrive (message `fields`), so the card shows the translation before
+  the explanation streams; a word-for-word line the meaning already contains is dropped. Answers in
+  the old shape still parse as plain text.
+- **Card.** The phrase, a muted "word for word: «…»" when it differs, the meaning large, then the
+  explanation. For TYPE literal the explanation is hidden once the meaning is there.
+- **"More"** stays: it asks again in the detailed mode, which now adds how else the phrase is used,
+  register or origin, and two example sentences with translations (`@@EXAMPLE:`), shown under the
+  explanation and saved with the phrase.
+- **Saved phrases** keep the meaning, the word-for-word line and examples; Review shows the meaning
+  first.
+- **Anki.** "Send to Anki" talks to Anki desktop through the AnkiConnect add-on (the first time Anki
+  asks to allow the connection): it creates a "WhatchaSay" deck and note type with fields Phrase,
+  Meaning, Literal, Explanation, Context, Examples, Source and a styled template (light and night
+  mode), and skips phrases already in the deck. "Download a file for Anki" writes a tab-separated
+  file whose header lines (Anki 2.1.55+) set the deck, the Basic note type, HTML and tags, so File →
+  Import needs no field mapping; its cards carry inline styles. CSV stays as a small extra button.

@@ -153,6 +153,12 @@ export class ExplainClient {
       case 'retrying':
         this.startRetryCountdown(Math.ceil(msg.delayMs / 1000));
         break;
+      case 'fields':
+        card.retryInSec = undefined;
+        if (msg.literal) card.literal = msg.literal;
+        if (msg.meaning) card.meaning = msg.meaning;
+        card.status = 'streaming';
+        break;
       case 'chunk':
         card.retryInSec = undefined;
         card.text += msg.text;
@@ -162,6 +168,8 @@ export class ExplainClient {
         clearInterval(this.retryTimer);
         card.retryInSec = undefined;
         card.text = msg.result.text;
+        if (msg.result.literal) card.literal = msg.result.literal;
+        if (msg.result.meaning) card.meaning = msg.result.meaning;
         card.type = msg.result.type;
         card.confidence = msg.result.confidence;
         if (msg.result.expr) card.expr = msg.result.expr;
@@ -208,6 +216,9 @@ export class ExplainClient {
         phrase: card.expr ?? card.target.focusText ?? cue.text,
         cueText: cue.text,
         explanation: card.text,
+        ...(card.meaning ? { meaning: card.meaning } : {}),
+        ...(card.literal ? { literal: card.literal } : {}),
+        ...(card.result?.examples?.length ? { examples: [...card.result.examples] } : {}),
         type: card.type ?? 'other',
         show: formatMediaInfo(this.state.mediaInfo) || pageTitle(),
         time: cue.start,
@@ -225,9 +236,14 @@ export class ExplainClient {
 
   private async copy() {
     const card = this.state.card;
-    if (!card?.text) return;
+    if (!card?.text && !card?.meaning) return;
+    const phrase = card.expr ?? card.target.focusText ?? '';
+    const lines = [
+      card.meaning ? `${phrase ? `${phrase} — ` : ''}${card.meaning}` : '',
+      card.text.replace(/\*\*/g, ''),
+    ].filter(Boolean);
     try {
-      await navigator.clipboard.writeText(card.text.replace(/\*\*/g, ''));
+      await navigator.clipboard.writeText(lines.join('\n'));
       this.app.toast(this.state.t('toast.copied'), undefined, 1200);
     } catch (e) {
       log.warn('clipboard write failed', e);

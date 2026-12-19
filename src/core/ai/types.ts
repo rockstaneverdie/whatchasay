@@ -40,10 +40,17 @@ export interface ExplainRequest {
 }
 
 export interface ExplainResult {
+  /** The explanation; empty when the phrase is simple and its meaning says it all. */
   text: string;
   type: ExplainType;
   confidence: Confidence;
   expr?: string;
+  /** Word-for-word translation, only when it differs from the meaning (idioms, slang). */
+  literal?: string;
+  /** What the phrase really means in this scene, as a short natural translation. */
+  meaning?: string;
+  /** "Tell me more": short example sentences, each "English — translation". */
+  examples?: string[];
 }
 
 export interface ModelInfo {

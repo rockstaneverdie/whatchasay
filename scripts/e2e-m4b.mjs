@@ -94,7 +94,7 @@ export const m4bScenarios = {
       stage = 'outside-click';
       await driver
         .actions()
-        .move({ origin: await driver.findElement(By.css('video')), x: -250, y: -160 })
+        .move({ origin: await driver.findElement(By.css('video')), x: 330, y: -170 })
         .click()
         .perform();
       await waitFor(ctx, (q) => !q.card, 'card closed by a click outside', 3000);

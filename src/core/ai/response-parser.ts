@@ -3,10 +3,10 @@ import { EXPLAIN_TYPES, type Confidence, type ExplainResult, type ExplainType } 
 const CONFIDENCES: readonly Confidence[] = ['high', 'medium', 'low'];
 
 /**
- * TZ 8.3: splits the streamed answer into visible text and `@@KEY: value` meta lines.
- * Everything before the first `@@` is text and is streamed; meta is never shown.
+ * The explanation part of an answer: streamed text up to the first `@@`, then meta lines that are
+ * never shown. Also drops a copied `<explanation: …>` wrapper.
  */
-export class ResponseParser {
+class BodyParser {
   private text = '';
   private held = '';
   private meta = '';
@@ -69,25 +69,138 @@ export class ResponseParser {
     return s;
   }
 
-  finish(): ExplainResult {
+  /** The explanation text and the raw meta that followed it. */
+  finish(): { text: string; meta: string } {
     if (!this.started) this.text += this.head;
     if (!this.inMeta) this.text += this.bracketed ? this.held.replace(/^>\s*/, '') : this.held;
     this.held = '';
+    return { text: this.text.trim(), meta: this.meta };
+  }
+}
+
+/** The quick answer shown before the explanation: word for word, and what it really means here. */
+export interface HeadFields {
+  literal?: string;
+  meaning?: string;
+}
+
+const unquote = (v: string) =>
+  v
+    .trim()
+    .replace(/^["'«“„‘]+|["'»”’]+$/g, '')
+    .trim();
+
+/** Letters only, for telling whether two translations say the same thing. */
+const bare = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * "-", or a word-for-word line that the meaning already contains ("Закрой дверь" next to "Закрой
+ * дверь, пожалуйста"), means there is no separate word-for-word translation worth showing.
+ */
+function headFields(literal: string | undefined, meaning: string | undefined): HeadFields {
+  const m = meaning ? unquote(meaning) : '';
+  let l = literal ? unquote(literal) : '';
+  const bl = bare(l);
+  const bm = bare(m);
+  if (!bl || /^n\/?a$/i.test(l) || bm.includes(bl) || bl.includes(bm)) l = '';
+  return { ...(l ? { literal: l } : {}), ...(m ? { meaning: m } : {}) };
+}
+
+/**
+ * TZ 8.3 (prompt v6): an answer is `@@LITERAL:` and `@@MEANING:` lines, then the explanation text,
+ * then meta lines (`@@TYPE`, `@@CONFIDENCE`, `@@EXPR`, `@@EXAMPLE`). The two leading lines are
+ * reported as soon as each is complete, so the card shows the translation before the explanation
+ * streams in. An answer without them (older prompts, a model that ignores the format) is all text.
+ */
+export class ResponseParser {
+  private readonly body = new BodyParser();
+  private inHead = true;
+  private headBuf = '';
+  private readonly head = new Map<string, string>();
+  private changed = false;
+
+  /** Feeds a chunk; returns the newly visible explanation text (may be empty). */
+  push(chunk: string): string {
+    if (!this.inHead) return this.body.push(chunk);
+    this.headBuf += chunk;
+    for (;;) {
+      const lead = this.headBuf.replace(/^\s+/, '');
+      if (!lead) return '';
+      if (lead === '@') {
+        this.headBuf = lead;
+        return '';
+      }
+      if (!lead.startsWith('@@')) return this.toBody(lead);
+      const nl = lead.indexOf('\n');
+      if (nl < 0) {
+        this.headBuf = lead;
+        return '';
+      }
+      const line = lead.slice(0, nl).trim();
+      const m = /^@@\s*([A-Z_]+)\s*:\s*(.*)$/i.exec(line);
+      const key = m?.[1]?.toUpperCase();
+      if (key === 'LITERAL' || key === 'MEANING') {
+        this.head.set(key, m![2]!);
+        this.changed = true;
+        this.headBuf = lead.slice(nl + 1);
+        continue;
+      }
+      // Any other meta line before text: the answer has no explanation (a simple word).
+      return this.toBody(lead);
+    }
+  }
+
+  private toBody(rest: string): string {
+    this.inHead = false;
+    this.headBuf = '';
+    return this.body.push(rest);
+  }
+
+  /** The translation lines that arrived since the last call, or null. */
+  takeFields(): HeadFields | null {
+    if (!this.changed) return null;
+    this.changed = false;
+    return headFields(this.head.get('LITERAL'), this.head.get('MEANING'));
+  }
+
+  finish(): ExplainResult {
+    if (this.inHead && this.headBuf.trim()) {
+      const rest = `${this.headBuf}\n`;
+      this.headBuf = '';
+      this.push(rest);
+      if (this.inHead) this.inHead = false;
+    }
+    const { text, meta } = this.body.finish();
     const fields = new Map<string, string>();
-    for (const m of this.meta.matchAll(/@@\s*([A-Z_]+)\s*:\s*([^\n@]*)/gi)) {
+    for (const m of meta.matchAll(/@@\s*([A-Z_]+)\s*:\s*([^\n@]*)/gi)) {
       fields.set(m[1]!.toUpperCase(), m[2]!.trim());
     }
+    const examples = [...meta.matchAll(/@@\s*EXAMPLE\s*:\s*([^\n]*)/gi)]
+      .map((m) => m[1]!.trim())
+      .filter(Boolean)
+      .slice(0, 3);
     const rawType = (fields.get('TYPE') ?? '').toLowerCase().split(/[\s|,]/)[0] ?? '';
     const rawConf = (fields.get('CONFIDENCE') ?? '').toLowerCase().split(/[\s|,]/)[0] ?? '';
     const expr = fields
       .get('EXPR')
       ?.replace(/^["'“‘]+|["'”’]+$/g, '')
       .trim();
+    // The model may put the translation lines at the end instead; take them from there too.
+    const quick = headFields(
+      this.head.get('LITERAL') ?? fields.get('LITERAL'),
+      this.head.get('MEANING') ?? fields.get('MEANING'),
+    );
     return {
-      text: this.text.trim(),
+      text,
       type: (EXPLAIN_TYPES as readonly string[]).includes(rawType) ? (rawType as ExplainType) : 'other',
       confidence: (CONFIDENCES as readonly string[]).includes(rawConf) ? (rawConf as Confidence) : 'medium',
       ...(expr && expr.toLowerCase() !== 'none' ? { expr } : {}),
+      ...quick,
+      ...(examples.length ? { examples } : {}),
     };
   }
 }

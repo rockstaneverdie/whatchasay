@@ -147,7 +147,11 @@
           >{t('rev.show')} <kbd>Space</kbd></button
         >
       {:else}
-        <p class="answer">{current.explanation.replace(/\*\*/g, '')}</p>
+        {#if current.meaning}
+          <p class="meaning">«{current.meaning}»</p>
+          {#if current.literal}<p class="muted">{t('anki.literal')} «{current.literal}»</p>{/if}
+        {/if}
+        {#if current.explanation}<p class="answer">{current.explanation.replace(/\*\*/g, '')}</p>{/if}
         {#if current.pageUrl}
           <a class="btn ghost scene" href={current.pageUrl} target="_blank" rel="noopener noreferrer"
             >▶ {t('rev.scene')}</a
@@ -251,6 +255,12 @@
     background: transparent;
     color: inherit;
     border-color: currentColor;
+  }
+
+  .meaning {
+    margin: 18px 0 2px;
+    font-size: 22px;
+    font-weight: 750;
   }
 
   .answer {

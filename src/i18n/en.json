@@ -45,6 +45,7 @@
   "media.save": "Save",
   "media.cancel": "Cancel",
   "line.seek": "Jump to {time}",
+  "card.literal": "word for word:",
   "card.loading": "Thinking…",
   "card.more": "More",
   "card.repeat": "Replay line",

@@ -111,7 +111,15 @@ export class ExplainService {
       const hit = await d.getCached(key);
       if (hit) {
         emit({ type: 'meta', reqId: 0, cacheKey: key, cached: true, model: hit.model });
-        emit({ type: 'chunk', reqId: 0, text: hit.text });
+        if (hit.literal || hit.meaning) {
+          emit({
+            type: 'fields',
+            reqId: 0,
+            ...(hit.literal ? { literal: hit.literal } : {}),
+            ...(hit.meaning ? { meaning: hit.meaning } : {}),
+          });
+        }
+        if (hit.text) emit({ type: 'chunk', reqId: 0, text: hit.text });
         emit({
           type: 'done',
           reqId: 0,
@@ -121,6 +129,9 @@ export class ExplainService {
             type: hit.type,
             confidence: hit.confidence,
             ...(hit.expr ? { expr: hit.expr } : {}),
+            ...(hit.literal ? { literal: hit.literal } : {}),
+            ...(hit.meaning ? { meaning: hit.meaning } : {}),
+            ...(hit.examples?.length ? { examples: hit.examples } : {}),
           },
         });
         return;
@@ -159,6 +170,8 @@ export class ExplainService {
               )) {
                 streamed = true;
                 const visible = parser.push(chunk);
+                const fields = parser.takeFields();
+                if (fields) emit({ type: 'fields', reqId: 0, ...fields });
                 if (visible) emit({ type: 'chunk', reqId: 0, text: visible });
               }
             } catch (err) {
@@ -190,7 +203,7 @@ export class ExplainService {
     if (signal.aborted) return;
 
     const result = parser.finish();
-    if (!result.text) throw new ProviderError('empty', 'empty explanation');
+    if (!result.text && !result.meaning) throw new ProviderError('empty', 'empty explanation');
     await d.putCached(key, result, model, settings.cacheMaxMB * 1024 * 1024).catch(() => {});
     emit({ type: 'done', reqId: 0, cacheKey: key, result });
   }

@@ -45,6 +45,53 @@ describe('ResponseParser', () => {
     expect(feed(['a > b\n@@TYPE: other']).result.text).toBe('a > b');
   });
 
+  it('reads the translation lines first and reports them before the explanation, whatever the chunking', () => {
+    const raw =
+      '@@LITERAL: «Сломай ногу!»\n@@MEANING: «Ни пуха ни пера!»\nТак желают удачи.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: Break a leg\n';
+    for (let size = 1; size <= raw.length; size += 3) {
+      const p = new ResponseParser();
+      let visible = '';
+      let fields: ReturnType<ResponseParser['takeFields']> = null;
+      let fieldsBeforeText = false;
+      for (let i = 0; i < raw.length; i += size) {
+        // The service emits the fields before the text of the same push.
+        const v = p.push(raw.slice(i, i + size));
+        const f = p.takeFields();
+        if (f) {
+          fields = f;
+          if (f.meaning && !visible) fieldsBeforeText = true;
+        }
+        visible += v;
+      }
+      const r = p.finish();
+      expect(visible).toBe('Так желают удачи.\n');
+      expect(fields).toEqual({ literal: 'Сломай ногу!', meaning: 'Ни пуха ни пера!' });
+      expect(fieldsBeforeText).toBe(true);
+      expect(r).toEqual({
+        text: 'Так желают удачи.',
+        type: 'idiom',
+        confidence: 'high',
+        expr: 'Break a leg',
+        literal: 'Сломай ногу!',
+        meaning: 'Ни пуха ни пера!',
+      });
+    }
+  });
+
+  it('drops a word-for-word line that adds nothing and allows no explanation for simple words', () => {
+    const r = feed([
+      '@@LITERAL: -\n@@MEANING: дверь\n@@TYPE: literal\n@@CONFIDENCE: high\n@@EXPR: door',
+    ]).result;
+    expect(r).toEqual({ text: '', type: 'literal', confidence: 'high', expr: 'door', meaning: 'дверь' });
+  });
+
+  it('collects examples in detailed answers', () => {
+    const r = feed([
+      '@@LITERAL: -\n@@MEANING: ни пуха\nТекст.\n@@TYPE: idiom\n@@EXAMPLE: Break a leg! — Ни пуха!\n@@EXAMPLE: You will break a leg. — Всё получится.\n',
+    ]).result;
+    expect(r.examples).toEqual(['Break a leg! — Ни пуха!', 'You will break a leg. — Всё получится.']);
+  });
+
   it('defaults to other/medium without meta', () => {
     const { result } = feed(['Just ', 'text.']);
     expect(result).toEqual({ text: 'Just text.', type: 'other', confidence: 'medium' });

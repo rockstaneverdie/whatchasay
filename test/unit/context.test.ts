@@ -155,12 +155,16 @@ describe('prompt', () => {
     expect(buildVariablePart(r)).toContain(`POSITION: 0:0${Math.floor(r.position!.at)} of 1:05:05`);
   });
 
-  it('opens every answer with the translation and forbids spoilers from show knowledge', () => {
+  it('asks for the word-for-word line and the meaning first, and forbids spoilers from show knowledge', () => {
     const ru = buildSystemPrompt('ru');
-    expect(ru).toContain('ALWAYS start with the translation');
-    expect(ru).toContain('natural Russian translation');
+    expect(ru).toContain('@@LITERAL: a word-for-word Russian translation');
+    expect(ru).toContain('@@MEANING: a natural Russian translation');
+    expect(ru).toContain('«Ни пуха ни пера!»');
     expect(ru).toContain('what something or\n   someone turns out to be');
-    expect(buildSystemPrompt('en-simple')).toContain('a plain English paraphrase');
+    const en = buildSystemPrompt('en-simple');
+    expect(en).toContain('@@LITERAL: "-"');
+    expect(en).toContain('a plain English paraphrase');
+    expect(en).not.toContain('Ни пуха');
   });
 
   it('cannot be broken out of by subtitle text with newlines', () => {

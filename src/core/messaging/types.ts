@@ -121,6 +121,8 @@ export type ExplainClientMsg =
 export type ExplainServerMsg =
   | { type: 'meta'; reqId: number; cacheKey: string; cached: boolean; model: string }
   | { type: 'chunk'; reqId: number; text: string }
+  /** The quick translation (word for word, and the meaning here), before the explanation streams. */
+  | { type: 'fields'; reqId: number; literal?: string; meaning?: string }
   | { type: 'done'; reqId: number; result: ExplainResult; cacheKey: string }
   | { type: 'retrying'; reqId: number; attempt: number; delayMs: number }
   | {

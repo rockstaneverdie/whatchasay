@@ -33,6 +33,8 @@ export interface CardState {
   mode: ExplainMode;
   status: 'loading' | 'streaming' | 'done' | 'error';
   text: string;
+  literal?: string;
+  meaning?: string;
   type?: ExplainType;
   confidence?: Confidence;
   expr?: string;

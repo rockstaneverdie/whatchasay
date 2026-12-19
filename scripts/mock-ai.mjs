@@ -1,5 +1,5 @@
 // A tiny OpenAI-compatible server for E2E tests. The model name picks the behaviour:
-//   ok     – streams an invented explanation in small chunks, then meta lines
+//   ok     – streams the translation lines, an invented explanation in small chunks, then meta lines
 //   slow   – waits 30 s before the first token (first-token timeout is 15 s)
 //   rate   – 429 with Retry-After: 30
 //   badkey – 401
@@ -13,19 +13,19 @@ import { createServer } from 'node:http';
 const SCENE_ANSWERS = [
   [
     /SELECTED: "[^"]*(throwing|towel)/i,
-    'Тео говорит, что **не сдаётся** (throw in the towel — «выбросить полотенце», как боксёр, который прекращает бой). Он ещё надеется починить печь.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: throwing in the towel\n',
+    '@@LITERAL: «бросать полотенце»\n@@MEANING: «сдаваться»\nКак боксёр, который выбрасывает полотенце и прекращает бой. Тео ещё надеется починить печь.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: throwing in the towel\n',
   ],
   [
     /SELECTED: "Break a leg/i,
-    'Пожелание удачи перед выступлением: **ни пуха ни пера**. Буквально «сломай ногу» — у актёров желать удачи прямо считается плохой приметой.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: Break a leg\n',
+    '@@LITERAL: «Сломай ногу!»\n@@MEANING: «Ни пуха ни пера!»\nТак желают удачи перед выступлением: актёры считают, что прямое «удачи» её спугнёт.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: Break a leg\n',
   ],
   [
     /SELECTED: "a total wreck/i,
-    'Лео признаётся, что **совсем расклеился** от волнения: wreck — «обломки после аварии», о человеке — «развалина», комок нервов.\n@@TYPE: slang\n@@CONFIDENCE: high\n@@EXPR: a total wreck\n',
+    '@@LITERAL: «полные обломки»\n@@MEANING: «я весь на нервах»\nWreck — обломки после аварии; о человеке — комок нервов. Лео волнуется перед выходом.\n@@TYPE: slang\n@@CONFIDENCE: high\n@@EXPR: a total wreck\n',
   ],
   [
     /SELECTED: "in the bag/i,
-    'Майя подбадривает: **дело в шляпе**, успех гарантирован. In the bag — как добыча, которая уже в сумке охотника.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: in the bag\n',
+    '@@LITERAL: «в сумке»\n@@MEANING: «дело в шляпе»\nКак добыча, которая уже в сумке охотника: Майя уверена, что всё получится.\n@@TYPE: idiom\n@@CONFIDENCE: high\n@@EXPR: in the bag\n',
   ],
 ];
 
@@ -84,6 +84,9 @@ export function startMockAi(port = 5556) {
           : model === 'empty'
             ? ['@@TYPE: other\n@@CONFIDENCE: low\n']
             : [
+                '@@LITE',
+                'RAL: «назад на клетку один»\n@@MEA',
+                'NING: «начинать с нуля»\n',
                 'Здесь ',
                 '**back to ',
                 'square one** ',

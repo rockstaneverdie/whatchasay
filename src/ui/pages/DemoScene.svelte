@@ -46,6 +46,7 @@
 
   let active = $state<{ line: number; focus: string } | null>(null);
   let text = $state('');
+  let quick = $state<{ literal?: string; meaning?: string }>({});
   let result = $state<ExplainResult | null>(null);
   let error = $state('');
   let busy = $state(false);
@@ -61,6 +62,7 @@
     cancel?.();
     active = { line: lineId, focus };
     text = '';
+    quick = {};
     result = null;
     error = '';
     saved = false;
@@ -79,9 +81,14 @@
     };
     cancel = explainOnce(req, {
       onChunk: (c) => (text += c),
+      onFields: (f) => (quick = { ...quick, ...f }),
       onDone: (r) => {
         result = r;
         text = r.text;
+        quick = {
+          ...(r.literal ? { literal: r.literal } : {}),
+          ...(r.meaning ? { meaning: r.meaning } : {}),
+        };
         busy = false;
         onstate?.('done');
       },
@@ -104,6 +111,8 @@
         phrase: result.expr ?? active.focus,
         cueText: line.text,
         explanation: result.text,
+        ...(result.meaning ? { meaning: result.meaning } : {}),
+        ...(result.literal ? { literal: result.literal } : {}),
         type: result.type,
         show: 'WhatchaSay? demo',
         time: 0,
@@ -155,10 +164,19 @@
       {/if}
       {#if error}
         <p class="err">{error}</p>
-      {:else if !text}
+      {:else if !text && !quick.meaning}
         <div class="skeleton"><span></span><span class="short"></span></div>
       {:else}
-        <p>{plain(text)}</p>
+        {#if quick.meaning}
+          <div class="quick">
+            <strong class="phrase">{result?.expr ?? active.focus}</strong>
+            {#if quick.literal}<span class="literal"
+                >{translate(settings.uiLang, 'card.literal')} «{quick.literal}»</span
+              >{/if}
+            <span class="meaning">«{quick.meaning}»</span>
+          </div>
+        {/if}
+        {#if text}<p>{plain(text)}</p>{/if}
       {/if}
       {#if result}
         <button type="button" class="save" class:done={saved} disabled={saved} onclick={save}
@@ -346,6 +364,25 @@
 
   .card p {
     margin: 0;
+  }
+
+  .quick {
+    display: grid;
+    gap: 2px;
+  }
+
+  .phrase {
+    font-weight: 800;
+  }
+
+  .literal {
+    font-size: 13px;
+    color: #6b6468;
+  }
+
+  .meaning {
+    font-size: 17px;
+    font-weight: 750;
   }
 
   .chip {

@@ -75,8 +75,19 @@ const ru = {
   'opt.cache.export': 'Экспорт',
   'opt.cache.import': 'Импорт',
   'opt.cache.imported': 'Импортировано: {n}',
+  'anki.send': 'Отправить в Anki ({n})',
+  'anki.sending': 'Отправляю…',
+  'anki.file': 'Скачать файл для Anki',
+  'anki.literal': 'дословно:',
+  'anki.sent': 'Готово: добавлено {added}, уже были в колоде {skipped}. Колода «WhatchaSay».',
+  'anki.fileHint': 'В Anki откройте «Файл → Импорт» и выберите этот файл: колода и поля подставятся сами.',
+  'anki.notRunning':
+    'Не вижу Anki. Откройте Anki на компьютере; для отправки одной кнопкой нужно бесплатное дополнение AnkiConnect (код 2055492159). Или скачайте файл.',
+  'anki.denied': 'Anki не разрешил подключение. Отправьте ещё раз и нажмите «Yes» в окне Anki.',
+  'anki.noPermission':
+    'Без разрешения на связь с Anki на этом компьютере отправить не получится. Можно скачать файл.',
+  'anki.failed': 'Anki не принял карточки. Попробуйте скачать файл.',
   'opt.phrases.search': 'Поиск',
-  'opt.phrases.export': 'Экспорт CSV (Anki)',
   'opt.phrases.empty': 'Здесь появятся фразы, которые вы сохраните из карточки (★).',
   'opt.phrases.delete': 'Удалить',
   'popup.closedPlayer':
@@ -322,8 +333,19 @@ const en: Record<Key, string> = {
   'opt.cache.export': 'Export',
   'opt.cache.import': 'Import',
   'opt.cache.imported': 'Imported: {n}',
+  'anki.send': 'Send to Anki ({n})',
+  'anki.sending': 'Sending…',
+  'anki.file': 'Download a file for Anki',
+  'anki.literal': 'word for word:',
+  'anki.sent': 'Done: {added} added, {skipped} already in the deck. Deck “WhatchaSay”.',
+  'anki.fileHint': 'In Anki choose File → Import and pick this file: the deck and fields are set up for you.',
+  'anki.notRunning':
+    'Anki is not reachable. Open Anki on this computer; one-click sending needs the free AnkiConnect add-on (code 2055492159). Or download the file.',
+  'anki.denied': 'Anki did not allow the connection. Send again and press “Yes” in the Anki window.',
+  'anki.noPermission':
+    'Without permission to reach Anki on this computer it cannot be sent. You can download the file.',
+  'anki.failed': 'Anki did not take the cards. Try downloading the file.',
   'opt.phrases.search': 'Search',
-  'opt.phrases.export': 'Export CSV (Anki)',
   'opt.phrases.empty': 'Phrases you save from a card (★) show up here.',
   'opt.phrases.delete': 'Delete',
   'popup.closedPlayer':

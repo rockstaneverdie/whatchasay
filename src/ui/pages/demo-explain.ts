@@ -3,6 +3,8 @@ import { EXPLAIN_PORT, type ExplainServerMsg } from '../../core/messaging/types'
 
 export interface DemoHandlers {
   onChunk: (text: string) => void;
+  /** The quick translation, before the explanation. */
+  onFields?: (f: { literal?: string; meaning?: string }) => void;
   onDone: (result: ExplainResult) => void;
   onError: (code: ProviderErrorCode | 'unknown', message: string) => void;
 }
@@ -17,6 +19,7 @@ export function explainOnce(req: ExplainRequest, h: DemoHandlers): () => void {
   port.onMessage.addListener((raw: unknown) => {
     const m = raw as ExplainServerMsg;
     if (m.type === 'chunk') h.onChunk(m.text);
+    else if (m.type === 'fields') h.onFields?.(m);
     else if (m.type === 'done') {
       finished = true;
       h.onDone(m.result);
