@@ -93,7 +93,7 @@ export const handlers: Handlers = {
         last = e;
         if (
           !(e instanceof ProviderError) ||
-          !['server', 'rate-limit', 'timeout', 'bad-model'].includes(e.code)
+          !['server', 'rate-limit', 'day-limit', 'timeout', 'bad-model'].includes(e.code)
         )
           break;
       } finally {
@@ -170,6 +170,17 @@ export const handlers: Handlers = {
       broadcastPlayer(tabId);
     }
     return frames.best(tabId);
+  },
+  'page/top-info': async (_m, sender) => {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined) return null;
+    try {
+      const info = (await browser.tabs.sendMessage(tabId, { type: 'ui/page-info' }, { frameId: 0 })) as
+        import('../../utils/page').PageInfo | undefined;
+      return info ?? null;
+    } catch {
+      return null;
+    }
   },
   'hotkey/relay': async (m, sender) => {
     await framesReady();

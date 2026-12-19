@@ -11,6 +11,7 @@ import {
   type PlayerState,
   type RoutedKey,
 } from '../core/player/key-router';
+import { SiteCaptionHider } from '../core/player/site-captions';
 import { VideoWatcher } from '../core/player/video-watcher';
 import { sendBg, type RemotePlayer, type TabRequest, type TabStatus } from '../core/messaging/types';
 import { loadSettings, onSettingsChanged, saveSettings } from '../core/storage/settings';
@@ -18,14 +19,21 @@ import type { SubtitleEncoding } from '../core/subtitles/decode';
 import { guessMediaInfo } from '../core/subtitles/media-info';
 import { buildTrack, trackFromFile } from '../core/subtitles/track';
 import { listPageTracks, readPageTrack } from '../core/player/page-tracks';
+import {
+  englishSibling,
+  listPageFiles,
+  readPageFile,
+  watchPageFiles,
+  type PageFile,
+} from '../core/player/page-files';
 import type { MediaInfo, Track } from '../core/subtitles/types';
 import { sha256Hex } from '../utils/hash';
 import { log, safe } from '../utils/log';
-import { pageDescription, pageTitle, pageUrl, sceneTimeFromUrl } from '../utils/page';
+import { pageInfo, pageTitle, pageUrl, sceneTimeFromUrl, type PageInfo } from '../utils/page';
 import type { OverlayActions } from './actions';
 import { OverlayHost } from './host';
 import Overlay from './Overlay.svelte';
-import { OverlayState, type ExplainTarget } from './state.svelte';
+import { OverlayState, type ExplainTarget, type PageTrackChoice } from './state.svelte';
 
 const SUBTITLE_FILE = /\.(srt|vtt)$/i;
 const LAUNCHER_HIDE_MS = 2500;
@@ -289,6 +297,15 @@ export class SubtextApp {
       tt.removeEventListener('addtrack', onTracks);
       tt.removeEventListener('removetrack', onTracks);
     });
+    this.videoCleanup.push(watchPageFiles(() => safe(this.refreshPageTracks)));
+    const hider = new SiteCaptionHider(video, (el) => !!this.host?.owns(el));
+    hider.start();
+    this.captionHider = hider;
+    this.videoCleanup.push(() => {
+      hider.stop();
+      if (this.captionHider === hider) this.captionHider = null;
+    });
+    this.syncSiteCaptions();
     this.refreshPageTracks();
 
     const ro = new ResizeObserver(() => safe(this.reposition));
@@ -322,7 +339,11 @@ export class SubtextApp {
 
   private syncSiteCaptionsOff() {
     for (const tr of this.hiddenTracks.splice(0)) if (tr.mode === 'hidden') tr.mode = 'showing';
+    this.captionHider?.setActive(false);
   }
+
+  /** Captions the player draws as page text (no text track); see core/player/site-captions.ts. */
+  private captionHider: SiteCaptionHider | null = null;
 
   /** Page caption tracks we switched to hidden; given back when ours stop showing. */
   private hiddenTracks: TextTrack[] = [];
@@ -349,6 +370,7 @@ export class SubtextApp {
       tr.mode = 'hidden';
       this.hiddenTracks.push(tr);
     }
+    this.captionHider?.setActive(true);
   }
 
   private detachVideo() {
@@ -371,21 +393,59 @@ export class SubtextApp {
     if (!v) return;
     const src = v.currentSrc || v.src;
     if (!src || src === this.lastSrc) return;
+    this.siblingFiles = [];
     const hadSource = this.lastSrc !== '';
     this.lastSrc = src;
     if (hadSource) setTimeout(() => void this.restoreForPage(true), 300);
   }
 
+  /** Index offset that tells page files apart from text tracks in one list. */
+  private static readonly FILE_INDEX = 1000;
+  /** English files found next to a loaded local-language file (see englishSibling). */
+  private siblingFiles: PageFile[] = [];
+  private siblingTried = new Set<string>();
+
   private refreshPageTracks = () => {
-    this.state.pageTracks = this.video ? listPageTracks(this.video) : [];
+    if (!this.video) {
+      this.state.pageTracks = [];
+      return;
+    }
+    const files = listPageFiles();
+    const all = [...files, ...this.siblingFiles.filter((s) => !files.some((f) => f.url === s.url))];
+    this.state.pageTracks = [
+      ...listPageTracks(this.video),
+      ...all.map((f, i) => ({
+        index: SubtextApp.FILE_INDEX + i,
+        label: f.label,
+        url: f.url,
+        ...(f.lang ? { lang: f.lang } : {}),
+      })),
+    ];
+    this.findEnglishSiblings(all);
     this.maybeAutoPageTrack();
   };
+
+  /** The player loaded only a local-language file: look for the English one beside it. */
+  private findEnglishSiblings(files: PageFile[]) {
+    if (files.some((f) => f.lang === 'en')) return;
+    for (const f of files) {
+      const url = englishSibling(f.url);
+      if (!url || this.siblingTried.has(url)) continue;
+      this.siblingTried.add(url);
+      void readPageFile(url).then((cues) => {
+        if (cues.length === 0 || this.siblingFiles.some((s) => s.url === url)) return;
+        const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? url);
+        this.siblingFiles.push({ url, label: `English · ${name}`, lang: 'en' });
+        safe(this.refreshPageTracks);
+      });
+    }
+  }
 
   private async importPageTrack(index: number, auto = false): Promise<boolean> {
     const video = this.video;
     const info = this.state.pageTracks.find((t) => t.index === index);
     if (!video || !info) return false;
-    const raw = await readPageTrack(video, index);
+    const raw = info.url ? await readPageFile(info.url) : await readPageTrack(video, index);
     if (raw.length === 0) {
       if (!auto) this.toast(this.state.t('toast.trackFailed'));
       return false;
@@ -437,7 +497,12 @@ export class SubtextApp {
     if (!this.restoreSettled || this.state.track || !this.video) return;
     if (!this.state.settings.sources.autoPageTracks) return;
     const list = this.state.pageTracks;
-    const pick = list.find((tr) => /^en/i.test(tr.lang ?? '') || /english/i.test(tr.label)) ?? list[0];
+    // The newest English one (a player that switched episodes still has the old files in its list),
+    // else one in an unknown language. Subtitles known to be in another language are never put on
+    // by themselves: the viewer is here for English.
+    const english = (tr: PageTrackChoice) => /^en/i.test(tr.lang ?? '') || /english/i.test(tr.label);
+    // A downloaded file without a known language may be anything (a commentary, a forced track).
+    const pick = list.filter(english).at(-1) ?? list.find((tr) => !tr.lang && !tr.url);
     if (!pick) return;
     const key = `${this.mediaKey}#${pick.index}`;
     if (this.autoTried.has(key)) return;
@@ -515,12 +580,7 @@ export class SubtextApp {
     try {
       const { track } = await trackFromFile(bytes, name, encoding);
       const known = await sendBg({ type: 'library/track-info', trackId: track.id }).catch(() => null);
-      const description = pageDescription();
-      const info: MediaInfo = {
-        ...guessMediaInfo(name, pageTitle()),
-        ...(description ? { synopsis: description } : {}),
-        ...(known ?? {}),
-      };
+      const info: MediaInfo = { ...(await this.pageMedia(name)), ...(known ?? {}) };
       this.setTrack(track);
       this.state.mediaInfo = info;
       this.mediaKey ||= await this.computeMediaKey();
@@ -537,12 +597,7 @@ export class SubtextApp {
   /** Loads a track from a non-file source; `media` (e.g. from OpenSubtitles) wins over the page title guess. */
   async loadTrack(track: Track, media?: MediaInfo) {
     this.setTrack(track);
-    const description = pageDescription();
-    this.state.mediaInfo = {
-      ...guessMediaInfo(undefined, pageTitle()),
-      ...(description ? { synopsis: description } : {}),
-      ...(media ?? {}),
-    };
+    this.state.mediaInfo = { ...(await this.pageMedia()), ...(media ?? {}) };
     this.mediaKey ||= await this.computeMediaKey();
     await sendBg({
       type: 'library/save',
@@ -550,6 +605,35 @@ export class SubtextApp {
       track,
       mediaInfo: { ...this.state.mediaInfo },
     }).catch((e) => log.warn('could not save track', e));
+  }
+
+  /**
+   * What the page says about the film. A player in an embedded frame (hdrezka, kinogo and many
+   * others) sits on a page of its own titled after the player; the tab's main page has the real
+   * title, so it is asked through the background.
+   */
+  private async pageInfoForTab(): Promise<PageInfo> {
+    const own = pageInfo();
+    if (window.top === window) return own;
+    const top = await Promise.race([
+      sendBg({ type: 'page/top-info' }).catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), 1500)),
+    ]);
+    return top?.title ? top : own;
+  }
+
+  private async pageMedia(filename?: string): Promise<MediaInfo> {
+    const info = await this.pageInfoForTab();
+    // The original title is what the model knows the show by; the translated one goes to the notes.
+    const title = info.origTitle ?? info.title;
+    const aka = info.origTitle && info.title ? `Also known as "${info.title}". ` : '';
+    const synopsis = `${aka}${info.description}`.trim().slice(0, 600);
+    const guessed = guessMediaInfo(filename, title);
+    return {
+      ...guessed,
+      ...(info.origTitle ? { title: info.origTitle } : {}),
+      ...(synopsis ? { synopsis } : {}),
+    };
   }
 
   // ---------------------------------------------------------------- clock
@@ -699,6 +783,9 @@ export class SubtextApp {
   };
 
   private onTabMessage(msg: TabRequest): Promise<unknown> | undefined {
+    if (msg?.type === 'ui/page-info') {
+      return window.top === window ? Promise.resolve(pageInfo()) : undefined;
+    }
     if (msg?.type === 'ui/remote-state') {
       if (!this.video) this.remote = msg.state;
       return undefined;

@@ -73,7 +73,6 @@
       target: { cueId: lineId, focusText: focus },
       prev: LINES.filter((l) => l.id < lineId).map((l) => l.id),
       next: LINES.filter((l) => l.id > lineId).map((l) => l.id),
-      level: settings.level,
       outLang: settings.outLang,
       mode: 'short',
       onlyPast: false,

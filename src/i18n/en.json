@@ -74,6 +74,7 @@
   "error.bad-key": "The AI key didn’t work. Check it in Settings.",
   "error.rate-limit": "The AI asks to wait. Retrying in {s} s.",
   "error.rate-limit.now": "The AI asks to wait. Try again a bit later.",
+  "error.day-limit": "Today's free AI requests are used up. They come back tomorrow, or add a second key in settings.",
   "error.network": "No internet, or the AI is unreachable.",
   "error.timeout": "The AI is taking too long. Try again.",
   "error.empty": "The AI said nothing. Try again.",

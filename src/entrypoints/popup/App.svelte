@@ -23,15 +23,14 @@
 
   const t = (key: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, key, params);
   const def = $derived(provider ? getProvider(provider.active) : null);
-  /** One line from the mascot says how things stand and what to do next. */
+  /** The mascot speaks up only when something needs doing; otherwise it stays out of the way. */
   const line = $derived.by(() => {
-    if (!loaded) return t('popup.say.loading');
+    if (!loaded) return '';
     if (provider && !provider.configured) return t('popup.say.noAi');
     if (status?.closedPlayer) return t('popup.closedPlayer');
-    if (!status?.hasVideo)
-      return stats && stats.due > 0 ? t('popup.say.due', { n: stats.due }) : t('popup.say.noVideo');
+    if (!status?.hasVideo) return stats && stats.due > 0 ? t('popup.say.due', { n: stats.due }) : '';
     if (!status.trackLabel) return t('popup.say.noSubs');
-    return t('popup.say.ready');
+    return '';
   });
   // The mascot says how things stand before any text is read.
   const mood = $derived(
@@ -136,7 +135,7 @@
     </a>
   </header>
 
-  <Speech {mood} text={line} size={58} layout="row" compact />
+  {#if line}<Speech {mood} text={line} size={58} layout="row" compact />{/if}
 
   {#if !loaded}
     <div class="card skeleton" aria-busy="true"></div>
@@ -150,6 +149,10 @@
 
     {#if provider && !provider.configured}
       <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
+    {/if}
+
+    {#if !line && !status?.hasVideo}
+      <p class="hint">{t('popup.hint.noVideo')}</p>
     {/if}
 
     {#if status?.hasVideo}
@@ -388,5 +391,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .hint {
+    margin: 4px 2px 0;
+    font-size: 14px;
+    color: var(--muted);
   }
 </style>

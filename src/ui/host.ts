@@ -202,6 +202,11 @@ export class OverlayHost {
     await this.container()?.requestFullscreen();
   }
 
+  /** Our own overlay, or something inside it. */
+  owns(el: Element): boolean {
+    return el === this.host || this.host.contains(el);
+  }
+
   destroy(): void {
     this.host.remove();
   }

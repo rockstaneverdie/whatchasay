@@ -1,4 +1,4 @@
-import type { Level, OutLang, ProviderId } from '../storage/settings';
+import type { OutLang, ProviderId } from '../storage/settings';
 import type { MediaInfo } from '../subtitles/types';
 
 export type ExplainType =
@@ -32,7 +32,6 @@ export interface ExplainRequest {
   target: { cueId: number; focusText?: string };
   prev: number[];
   next: number[];
-  level: Level;
   outLang: OutLang;
   mode: ExplainMode;
   onlyPast: boolean;
@@ -68,6 +67,8 @@ export type ProviderErrorCode =
   | 'no-key'
   | 'bad-key'
   | 'rate-limit'
+  /** 429 for the rest of the day: this model's daily free quota is used up; another model may answer. */
+  | 'day-limit'
   | 'network'
   | 'timeout'
   | 'empty'

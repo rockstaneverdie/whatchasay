@@ -37,6 +37,8 @@ export type BgRequest =
   | { type: 'sniff/fetch'; key: string }
   | { type: 'frames/state'; state: PlayerState }
   | { type: 'frames/get' }
+  /** A player in an embedded frame asks what the tab's main page says about the film. */
+  | { type: 'page/top-info' }
   | { type: 'hotkey/relay'; key: RoutedKey };
 
 /** The frame of a tab that owns the active video, as other frames see it (FR-V5). */
@@ -85,6 +87,7 @@ export interface BgResponses {
   'sniff/fetch': { ok: true; parts: string[]; failed: number; format: SubtitleFormat } | SourceFailure;
   'frames/state': null;
   'frames/get': RemotePlayer | null;
+  'page/top-info': import('../../utils/page').PageInfo | null;
   'hotkey/relay': { delivered: boolean };
 }
 
@@ -136,7 +139,9 @@ export type TabRequest =
   /** FR-V5: a hotkey pressed while the focus was in another frame of the tab. */
   | { type: 'ui/hotkey'; key: RoutedKey }
   /** FR-V5: broadcast to every frame when the frame with the video changes state. */
-  | { type: 'ui/remote-state'; state: RemotePlayer | null };
+  | { type: 'ui/remote-state'; state: RemotePlayer | null }
+  /** Sent to the top frame only: its title and description, for a player in an embedded frame. */
+  | { type: 'ui/page-info' };
 
 export interface TabStatus {
   hasVideo: boolean;

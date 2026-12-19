@@ -11,7 +11,6 @@ const req: ExplainRequest = {
   target: { cueId: 1 },
   prev: [],
   next: [],
-  level: 'B1',
   outLang: 'ru',
   mode: 'short',
   onlyPast: false,
@@ -37,6 +36,8 @@ function deps(
     putCached: vi.fn().mockResolvedValue(undefined),
     firstTokenMs: 15_000,
     retry: { retries: 2, baseDelayMs: 1, maxWaitMs: 20_000 },
+    exhausted: async () => new Set<string>(),
+    markExhausted: vi.fn().mockResolvedValue(undefined),
     ...over,
   };
 }
@@ -178,5 +179,46 @@ describe('ExplainService model fallback', () => {
     const msgs = await run(new ExplainService(d));
     expect(used).toEqual(['busy-model', 'spare-model']);
     expect(msgs.at(-1)?.type).toBe('done');
+  });
+
+  it('remembers a model whose daily quota ran out and moves on', async () => {
+    const used: string[] = [];
+    const d = deps(async (s: Settings) => {
+      const model = s.models[s.provider]!;
+      used.push(model);
+      return provider(async function* () {
+        if (model === 'spent-model') throw new ProviderError('day-limit', 'per day', 429, 3600);
+        yield 'Ответ.\n@@TYPE: idiom\n@@CONFIDENCE: high';
+      });
+    });
+    d.loadSettings = async () => ({
+      ...structuredClone(DEFAULT_SETTINGS),
+      models: { gemini: 'spent-model' },
+      fallbackModels: { gemini: ['lite-model'] },
+    });
+    const msgs = await run(new ExplainService(d));
+    expect(used).toEqual(['spent-model', 'lite-model']);
+    expect(d.markExhausted).toHaveBeenCalledWith('gemini', 'spent-model', 3600);
+    expect(msgs.at(-1)?.type).toBe('done');
+  });
+
+  it('asks a model known to be out of quota last', async () => {
+    const used: string[] = [];
+    const d = deps(
+      async (s: Settings) => {
+        used.push(s.models[s.provider]!);
+        return provider(async function* () {
+          yield 'Ответ.\n@@TYPE: idiom\n@@CONFIDENCE: high';
+        });
+      },
+      { exhausted: async () => new Set(['spent-model']) },
+    );
+    d.loadSettings = async () => ({
+      ...structuredClone(DEFAULT_SETTINGS),
+      models: { gemini: 'spent-model' },
+      fallbackModels: { gemini: ['lite-model'] },
+    });
+    await run(new ExplainService(d));
+    expect(used).toEqual(['lite-model']);
   });
 });

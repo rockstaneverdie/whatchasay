@@ -44,7 +44,7 @@ export class AnthropicProvider implements Provider {
       model: this.cfg.model,
       max_tokens: req.mode === 'detailed' ? 700 : 350,
       stream: true,
-      system: buildSystemPrompt(req.level, req.outLang),
+      system: buildSystemPrompt(req.outLang),
       messages: [{ role: 'user', content: buildUserMessage(req) }],
     };
   }

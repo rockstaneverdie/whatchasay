@@ -49,7 +49,7 @@ export class OpenAICompatProvider implements Provider {
       stream: true,
       max_tokens: req.mode === 'detailed' ? 700 : 350,
       messages: [
-        { role: 'system', content: buildSystemPrompt(req.level, req.outLang) },
+        { role: 'system', content: buildSystemPrompt(req.outLang) },
         { role: 'user', content: buildUserMessage(req) },
       ],
     };

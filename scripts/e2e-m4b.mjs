@@ -4,6 +4,7 @@ import {
   clickMenuButton,
   dropFixture,
   e2eCall,
+  httpJson,
   openMenu,
   probe,
   setModel,
@@ -37,6 +38,67 @@ const SHADOW_PROBE = `
 `;
 
 export const m4bScenarios = {
+  /**
+   * Like hdrezka: the film page holds the title, the player sits in a frame from another origin,
+   * loads its default Russian file over XHR and draws the captions itself (no text track).
+   */
+  async 'm4b-drawn-subs-embed'(ctx) {
+    const { driver, By } = ctx;
+    let stage = 'setup';
+    await e2eCall(ctx, 'settings', { sources: { autoPageTracks: true } });
+    await setModel(ctx, 'ok');
+    try {
+      stage = 'open';
+      await driver.get(`${ctx.base}/players/embed-site.html`);
+      const frame = await driver.findElement(By.id('embed'));
+      await driver.switchTo().frame(frame);
+      await hostIn(ctx);
+      // The English file next to rus.vtt is found and switched on by itself.
+      stage = 'auto';
+      const loaded = await waitFor(
+        ctx,
+        (q) => q.toast?.includes('eng.vtt'),
+        'English page file switched on',
+        10000,
+      );
+      stage = 'native';
+      // The player's own captions change twice under ours, then get hidden.
+      for (const t of [5, 8.5, 12]) {
+        await driver.executeScript(
+          `const v = document.querySelector('video'); v.currentTime = arguments[0]; v.dispatchEvent(new Event('timeupdate'));`,
+          t,
+        );
+        await ctx.sleep(250);
+      }
+      const native = await driver.executeScript(
+        `const s = document.getElementById('subs'); return { text: s.textContent, visibility: getComputedStyle(s).visibility }`,
+      );
+      if (!native.text) throw new Error('the fixture player drew no caption');
+      if (native.visibility !== 'hidden')
+        throw new Error(`player captions still visible: ${JSON.stringify(native)}`);
+      stage = 'shot';
+      // Firefox cannot take a screenshot from inside a cross-origin frame.
+      await driver.switchTo().defaultContent();
+      await ctx.shot('m4b-drawn-subs');
+      await driver.switchTo().frame(frame);
+      // The explanation knows the film by the title on the parent page.
+      stage = 'card';
+      const before = (await httpJson('http://localhost:5556/stats')).requests;
+      await (await shadowFind(ctx, '.subs .line .w')).click();
+      await waitCard(ctx, (c) => c.status === 'done', 'card in the player frame', 8000);
+      const stats = await httpJson('http://localhost:5556/stats');
+      const user = stats.lastBody?.messages?.at(-1)?.content ?? '';
+      if (stats.requests <= before || !/Maple Street/.test(user))
+        throw new Error(`the request did not name the film: ${user.slice(0, 300)}`);
+      return { toast: loaded.toast, native, film: /Also known as "Тихая улица"/.test(user) };
+    } catch (e) {
+      throw new Error(`${stage}: ${e.message}`, { cause: e });
+    } finally {
+      await driver.switchTo().defaultContent();
+      await e2eCall(ctx, 'settings', { sources: { autoPageTracks: false } });
+    }
+  },
+
   async 'm4b-xorigin-hotkeys'(ctx) {
     const { driver, By } = ctx;
     await driver.get(`${ctx.base}/players/xorigin.html`);

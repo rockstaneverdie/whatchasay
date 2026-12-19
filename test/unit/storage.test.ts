@@ -37,9 +37,9 @@ const track: Track = {
 describe('settings', () => {
   it('merges stored values over defaults and clamps them', async () => {
     expect(await loadSettings()).toEqual(DEFAULT_SETTINGS);
-    await saveSettings({ level: 'C1', panel: { widthPct: 90 } });
+    await saveSettings({ outLang: 'en-simple', panel: { widthPct: 90 } });
     const s = await loadSettings();
-    expect(s.level).toBe('C1');
+    expect(s.outLang).toBe('en-simple');
     expect(s.panel).toEqual({ ...DEFAULT_SETTINGS.panel, widthPct: 40 });
   });
 

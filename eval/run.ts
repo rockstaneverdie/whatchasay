@@ -17,12 +17,7 @@ import { GeminiProvider } from '../src/core/ai/provider-gemini';
 import { OpenAICompatProvider } from '../src/core/ai/provider-openai-compat';
 import { ResponseParser } from '../src/core/ai/response-parser';
 import type { ExplainRequest, Provider } from '../src/core/ai/types';
-import {
-  DEFAULT_GEMINI_MODEL,
-  DEFAULT_SETTINGS,
-  type Level,
-  type OutLang,
-} from '../src/core/storage/settings';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SETTINGS, type OutLang } from '../src/core/storage/settings';
 import type { Cue, MediaInfo, Track } from '../src/core/subtitles/types';
 
 interface EvalCase {
@@ -58,7 +53,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const mock = args.includes('--mock');
 const only = args.includes('--only') ? (args[args.indexOf('--only') + 1] ?? '').split(',') : [];
-const level = (process.env.EVAL_LEVEL ?? 'B1') as Level;
 const outLang = (process.env.EVAL_LANG ?? 'ru') as OutLang;
 
 function caseToTrack(c: EvalCase): Track {
@@ -117,7 +111,7 @@ async function runCase(provider: Provider, c: EvalCase): Promise<Row> {
     cueIndex: c.target,
     ...(c.focus ? { focusText: c.focus } : {}),
     media: c.show,
-    settings: { ...DEFAULT_SETTINGS, level, outLang },
+    settings: { ...DEFAULT_SETTINGS, outLang },
     mode: 'short',
   });
   const parser = new ResponseParser();
@@ -160,7 +154,7 @@ async function main() {
   const cases = data.cases.filter((c) => !only.length || only.some((p) => c.id.startsWith(p)));
   const { provider, label, delayMs } = makeProvider();
   console.log(
-    `WhatchaSay? eval · ${label} · prompt ${PROMPT_VERSION} · level ${level} · lang ${outLang} · ${cases.length} cases\n`,
+    `WhatchaSay? eval · ${label} · prompt ${PROMPT_VERSION} · lang ${outLang} · ${cases.length} cases\n`,
   );
 
   const rows: Row[] = [];
@@ -217,7 +211,7 @@ async function main() {
   const md = [
     `# WhatchaSay? eval — ${label}`,
     '',
-    `Prompt ${PROMPT_VERSION} · level ${level} · lang ${outLang} · ${new Date().toISOString()}`,
+    `Prompt ${PROMPT_VERSION} · lang ${outLang} · ${new Date().toISOString()}`,
     '',
     '| metric | result |',
     '|---|---|',

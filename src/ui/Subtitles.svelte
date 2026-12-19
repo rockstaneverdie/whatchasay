@@ -18,6 +18,9 @@
   const panel = $derived(ui.settings.panel);
   // At most the two most recent lines, like ordinary subtitles.
   const shown = $derived(ui.active.slice(-2));
+  // Players show their control bar while the pointer moves over the video or playback is paused;
+  // the subtitles step up out of its way, as YouTube's own captions do.
+  const lifted = $derived(ui.launcherVisible || !ui.playing);
 
   function onClick(e: MouseEvent) {
     const hit = describeClick(e.target as Element, getSelection());
@@ -54,6 +57,7 @@
   <div
     class="subs interactive"
     class:top={panel.position === 'top'}
+    class:lifted
     role="list"
     aria-label={ui.t('panel.label')}
     style:--font-scale={panel.fontScale}
@@ -99,5 +103,19 @@
   .subs.top {
     bottom: auto;
     top: var(--offset, 12%);
+  }
+
+  .subs {
+    transition: bottom 0.2s ease;
+  }
+
+  .subs.lifted:not(.top) {
+    bottom: calc(var(--offset, 12%) + min(60px, 16cqh));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .subs {
+      transition: none;
+    }
   }
 </style>

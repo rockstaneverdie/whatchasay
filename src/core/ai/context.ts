@@ -29,7 +29,7 @@ export interface ContextInput {
   cueIndex: number;
   focusText?: string;
   media: MediaInfo;
-  settings: Pick<Settings, 'level' | 'outLang' | 'contextBudgetTokens' | 'contextWindowCues' | 'onlyPast'>;
+  settings: Pick<Settings, 'outLang' | 'contextBudgetTokens' | 'contextWindowCues' | 'onlyPast'>;
   mode: ExplainMode;
 }
 
@@ -80,7 +80,6 @@ export function buildExplainRequest(input: ContextInput): ExplainRequest {
     target: { cueId: target.id, ...(focus ? { focusText: focus } : {}) },
     prev,
     next,
-    level: settings.level,
     outLang: settings.outLang,
     mode: input.mode,
     onlyPast: settings.onlyPast,

@@ -45,7 +45,7 @@ export class GeminiProvider implements Provider {
   buildBody(req: ExplainRequest, withThinking = true): unknown {
     const thinking = withThinking ? thinkingConfigFor(this.cfg.model) : undefined;
     return {
-      systemInstruction: { parts: [{ text: buildSystemPrompt(req.level, req.outLang) }] },
+      systemInstruction: { parts: [{ text: buildSystemPrompt(req.outLang) }] },
       contents: [{ role: 'user', parts: [{ text: buildUserMessage(req) }] }],
       generationConfig: {
         maxOutputTokens: req.mode === 'detailed' ? 2048 : 1024,

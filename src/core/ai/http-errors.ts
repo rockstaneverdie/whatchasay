@@ -23,6 +23,17 @@ function messageFromBody(body: unknown, fallback: string): string {
   return b?.error?.message ?? b?.message ?? fallback;
 }
 
+/**
+ * A quota counted per day (Gemini's free tier: `GenerateRequestsPerDayPerProjectPerModel-FreeTier`).
+ * Waiting a few seconds will not help; another model may still have requests left.
+ */
+function isDailyQuota(body: unknown, msg: string): boolean {
+  const details = (body as { error?: { details?: { violations?: { quotaId?: string }[] }[] } })?.error
+    ?.details;
+  const ids = (details ?? []).flatMap((d) => d?.violations ?? []).map((v) => v?.quotaId ?? '');
+  return ids.some((q) => /per\s*day|perday/i.test(q)) || /per day|daily/i.test(msg);
+}
+
 /** Maps an unsuccessful HTTP response to a ProviderError. Never includes request headers (keys). */
 export async function errorFromResponse(res: Response): Promise<ProviderError> {
   let body: unknown = null;
@@ -44,7 +55,11 @@ export async function errorFromResponse(res: Response): Promise<ProviderError> {
   ) {
     return new ProviderError('bad-model', msg, s);
   }
-  if (s === 429) return new ProviderError('rate-limit', msg, s, retryAfter);
+  if (s === 429) {
+    return isDailyQuota(body, messageFromBody(body, ''))
+      ? new ProviderError('day-limit', msg, s, retryAfter)
+      : new ProviderError('rate-limit', msg, s, retryAfter);
+  }
   if (s >= 500) return new ProviderError('server', msg, s, retryAfter);
   return new ProviderError('bad-response', msg, s);
 }

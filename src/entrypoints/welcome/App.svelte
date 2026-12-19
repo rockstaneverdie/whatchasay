@@ -9,15 +9,13 @@
   import { pageT, type PageKey } from '../../i18n/pages';
   import Logo from '../../ui/brand/Logo.svelte';
   import type { Mood } from '../../ui/brand/mascot-shapes';
-  import { levelMood } from '../../ui/brand/moods';
   import DemoScene from '../../ui/pages/DemoScene.svelte';
   import ProviderHub from '../../ui/pages/ProviderHub.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
   import Speech from '../../ui/pages/Speech.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
-  const STEPS = ['ai', 'level', 'subs', 'try'] as const;
-  const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
+  const STEPS = ['ai', 'subs', 'try'] as const;
   const gemini = getProvider('gemini');
   const OS_SIGNUP = 'https://www.opensubtitles.com/en/users/sign_up';
   const OS_CONSUMERS = 'https://www.opensubtitles.com/en/consumers';
@@ -41,7 +39,10 @@
   // A saved model means a check passed; a stored key alone proves nothing.
   const connected = $derived(!!status?.configured && !!status?.model);
 
-  /** The mascot's line and face: the page's whole guidance, in its voice. */
+  /**
+   * The mascot's face and, only when something happens (a key is typed, a check runs, the demo
+   * answers), one short line. The step's heading already says what to do.
+   */
   const speech = $derived.by((): { mood: Mood | 'hello'; text: string } => {
     if (step === 0) {
       if (keyFocused && !checking) return { mood: 'away', text: t('w.say.peek') };
@@ -51,22 +52,21 @@
           ? { mood: 'happy', text: t('w.say.degraded') }
           : { mood: 'happy', text: t('w.say.ok') };
       if ((check && !check.ok) || hubState === 'error') return { mood: 'oops', text: t('w.say.error') };
-      return connected ? { mood: 'happy', text: t('w.say.ok') } : { mood: 'hello', text: t('w.say.hello') };
+      return { mood: connected ? 'happy' : 'hello', text: '' };
     }
-    if (step === 1) return { mood: levelMood(settings.level), text: t('w.say.level') };
-    if (step === 2) {
+    if (step === 1) {
       if (osFocused && osState !== 'checking') return { mood: 'away', text: t('w.say.peek') };
       if (osState === 'checking') return { mood: 'think', text: t('w.say.checking') };
       if (osState === 'ok') return { mood: 'happy', text: t('w.say.subsOk') };
       if (osState === 'bad') return { mood: 'oops', text: t('w.subs.bad') };
-      return { mood: 'curious', text: t('w.say.subs') };
+      return { mood: 'curious', text: '' };
     }
     if (!connected) return { mood: 'oops', text: t('w.say.tryNoAi') };
-    if (demoState === 'loading') return { mood: 'think', text: t('w.say.thinking') };
+    if (demoState === 'loading') return { mood: 'think', text: '' };
     if (demoState === 'done') return { mood: 'aha', text: t('w.say.done') };
     if (demoState === 'saved') return { mood: 'happy', text: t('w.say.saved') };
     if (demoState === 'error') return { mood: 'oops', text: t('w.say.error') };
-    return { mood: 'curious', text: t('w.say.try') };
+    return { mood: 'curious', text: '' };
   });
 
   onMount(async () => {
@@ -125,6 +125,7 @@
     const map: Record<string, PageKey> = {
       'bad-key': 'conn.err.bad-key',
       'rate-limit': 'conn.err.rate-limit',
+      'day-limit': 'conn.err.day-limit',
       network: 'conn.err.network',
       timeout: 'conn.err.timeout',
       'bad-model': 'conn.err.bad-model',
@@ -133,8 +134,6 @@
     };
     return map[r.code] ? t(map[r.code]!) : t('conn.err.other', { msg: r.message || r.code });
   }
-
-  const example = $derived(t(`ex.${settings.outLang === 'ru' ? 'ru' : 'en'}.${settings.level}` as PageKey));
 </script>
 
 <div class="page">
@@ -243,48 +242,6 @@
           </section>
         {:else if step === 1}
           <section class="sheet">
-            <h1><span class="marker">{t('w.level.title')}</span></h1>
-            <div class="levels" role="radiogroup" aria-label={t('w.level.title')}>
-              {#each LEVELS as l (l)}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.level === l}
-                  class="level"
-                  class:on={settings.level === l}
-                  onclick={() => set({ level: l })}
-                >
-                  <strong>{l}</strong>
-                  <span>{t(`lvl.${l}` as PageKey)}</span>
-                </button>
-              {/each}
-            </div>
-            <div class="lang-row">
-              <span>{t('w.level.lang')}</span>
-              <div class="seg" role="radiogroup" aria-label={t('w.level.lang')}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.outLang === 'ru'}
-                  class:on={settings.outLang === 'ru'}
-                  onclick={() => set({ outLang: 'ru' })}>{t('opt.outLang.ru')}</button
-                >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.outLang === 'en-simple'}
-                  class:on={settings.outLang === 'en-simple'}
-                  onclick={() => set({ outLang: 'en-simple' })}>{t('opt.outLang.en')}</button
-                >
-              </div>
-            </div>
-            <figure class="example">
-              <figcaption>{t('w.level.example', { level: settings.level })}</figcaption>
-              {#key example}<p>{example}</p>{/key}
-            </figure>
-          </section>
-        {:else if step === 2}
-          <section class="sheet">
             <h1><span class="marker">{t('w.subs.title')}</span> <small>{t('w.subs.optional')}</small></h1>
             <ol class="todo">
               <li>
@@ -359,9 +316,9 @@
           {/if}
           {#if step < STEPS.length - 1}
             <span class="right">
-              {#if (step === 0 && !connected) || (step === 2 && osState !== 'ok')}
+              {#if (step === 0 && !connected) || (step === 1 && osState !== 'ok')}
                 <button type="button" class="ghost" onclick={() => step++}
-                  >{step === 2 ? t('w.subs.skip') : t('w.later')}</button
+                  >{step === 1 ? t('w.subs.skip') : t('w.later')}</button
                 >
               {/if}
               <button type="button" class="mark" onclick={() => step++}>{t('w.next')} →</button>
@@ -404,8 +361,7 @@
     box-shadow: none;
   }
 
-  .lang .on,
-  .seg .on {
+  .lang .on {
     border-color: var(--text);
     background: var(--text);
     color: var(--bg);
@@ -601,84 +557,6 @@
 
   .others {
     margin-top: 16px;
-  }
-
-  .levels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-  }
-
-  .level {
-    display: grid;
-    justify-items: start;
-    justify-content: start;
-    align-content: start;
-    gap: 4px;
-    min-height: 84px;
-    padding: 14px;
-    text-align: left;
-    font-weight: 600;
-  }
-
-  .level strong {
-    font-size: 20px;
-  }
-
-  .level span {
-    font-size: 14px;
-    color: var(--muted);
-  }
-
-  .level.on {
-    border-color: var(--text);
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: 0 3px 0 var(--text);
-  }
-
-  .level.on span {
-    color: var(--on-accent);
-  }
-
-  .lang-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    font-weight: 750;
-  }
-
-  .seg {
-    display: flex;
-    gap: 6px;
-  }
-
-  .example {
-    margin: 0;
-    padding: 16px 18px;
-    border-radius: 18px;
-    background: var(--sunken);
-  }
-
-  .example figcaption {
-    margin-bottom: 6px;
-    font-size: 13px;
-    font-weight: 750;
-    color: var(--muted);
-  }
-
-  .example p {
-    font-size: 16px;
-    font-weight: 650;
-    animation: fade 0.3s ease;
-  }
-
-  @keyframes fade {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
   }
 
   .finish {

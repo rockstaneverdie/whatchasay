@@ -12,7 +12,6 @@ const req: ExplainRequest = {
   target: { cueId: 1 },
   prev: [],
   next: [],
-  level: 'B1',
   outLang: 'ru',
   mode: 'short',
   onlyPast: false,
@@ -57,7 +56,7 @@ describe('GeminiProvider', () => {
     expect(String(url)).not.toContain('SECRET');
     expect(init.headers['x-goog-api-key']).toBe('SECRET');
     const body = JSON.parse(init.body);
-    expect(body.systemInstruction.parts[0].text).toContain('CEFR level B1');
+    expect(body.systemInstruction.parts[0].text).toContain('plain everyday words');
     expect(body.contents[0].parts[0].text).toContain('TARGET: [1] MAYA: Back to square one.');
     expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
   });
@@ -82,6 +81,23 @@ describe('GeminiProvider', () => {
         12,
       ],
       [json(429, {}, { 'retry-after': '7' }), 'rate-limit', 7],
+      // Gemini's free tier: requests per day per model.
+      [
+        json(429, {
+          error: {
+            message: 'You exceeded your current quota',
+            details: [
+              {
+                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }],
+              },
+              { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '67365s' },
+            ],
+          },
+        }),
+        'day-limit',
+        67365,
+      ],
       [json(503, { error: { message: 'overloaded' } }), 'server'],
       [json(404, { error: { message: 'model not found' } }), 'bad-model'],
     ];
@@ -240,7 +256,7 @@ describe('AnthropicProvider', () => {
     expect(init.headers['x-api-key']).toBe('SECRET');
     expect(init.headers['anthropic-dangerous-direct-browser-access']).toBe('true');
     const body = JSON.parse(init.body);
-    expect(body.system).toContain('CEFR level B1');
+    expect(body.system).toContain('plain everyday words');
     expect(body.stream).toBe(true);
   });
 

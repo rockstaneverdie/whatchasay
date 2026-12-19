@@ -11,6 +11,11 @@ export class ResponseParser {
   private held = '';
   private meta = '';
   private inMeta = false;
+  /** The start of the answer, until we know whether it copies the template's `<explanation: …>`. */
+  private head = '';
+  private started = false;
+  /** The answer opened with `<`, so a `>` just before the meta lines closes it. */
+  private bracketed = false;
 
   /** Feeds a chunk; returns the newly visible text (may be empty). */
   push(chunk: string): string {
@@ -18,13 +23,38 @@ export class ResponseParser {
       this.meta += chunk;
       return '';
     }
+    if (!this.started) {
+      // Small models sometimes echo the format line literally: `<explanation: text>`.
+      this.head += chunk;
+      const lead = this.head.trimStart();
+      if (
+        lead.length < 14 &&
+        !lead.includes('@@') &&
+        '<explanation:'.startsWith(lead.toLowerCase().slice(0, 13))
+      )
+        return '';
+      this.started = true;
+      const m = /^\s*<\s*(?:explanation\s*:)?\s*/i.exec(this.head);
+      if (m && m[0].includes('<')) this.bracketed = true;
+      chunk = this.head.slice(m ? m[0].length : 0);
+      this.head = '';
+    }
     const pending = this.held + chunk;
     this.held = '';
     const at = pending.indexOf('@@');
     if (at >= 0) {
       this.inMeta = true;
       this.meta = pending.slice(at);
-      return this.emit(pending.slice(0, at));
+      const before = pending.slice(0, at);
+      return this.emit(this.bracketed ? before.replace(/>\s*$/, '') : before);
+    }
+    // A closing '>' may come just before the meta lines; hold it until we know.
+    if (this.bracketed) {
+      const m = />\s*@?$/.exec(pending);
+      if (m) {
+        this.held = m[0];
+        return this.emit(pending.slice(0, m.index));
+      }
     }
     // A lone trailing '@' may be the first half of '@@'.
     if (pending.endsWith('@')) {
@@ -40,7 +70,8 @@ export class ResponseParser {
   }
 
   finish(): ExplainResult {
-    if (!this.inMeta) this.text += this.held;
+    if (!this.started) this.text += this.head;
+    if (!this.inMeta) this.text += this.bracketed ? this.held.replace(/^>\s*/, '') : this.held;
     this.held = '';
     const fields = new Map<string, string>();
     for (const m of this.meta.matchAll(/@@\s*([A-Z_]+)\s*:\s*([^\n@]*)/gi)) {

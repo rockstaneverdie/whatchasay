@@ -22,8 +22,9 @@
 
 <div class="speech {layout}" class:compact>
   <div class="face"><Mascot {mood} {size} {follow} react sparks label="WhatchaSay?" /></div>
+  <!-- Silent unless there is something to say. -->
   {#key text}
-    <p class="bubble" aria-live="polite">{text}</p>
+    {#if text}<p class="bubble" aria-live="polite">{text}</p>{/if}
   {/key}
 </div>
 

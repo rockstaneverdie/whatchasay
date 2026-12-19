@@ -85,13 +85,6 @@ describe('options: SettingsForm', () => {
     expect(field.value).toBe('Shift+X');
     await waitFor(async () => expect((await loadSettings()).hotkeys.explain).toBe('Shift+KeyX'));
   });
-
-  it('saves the level from the level cards', async () => {
-    const settings = reactive(structuredClone(DEFAULT_SETTINGS));
-    const { container } = render(SettingsForm, { props: { settings, section: 'learning', t } });
-    await fireEvent.click(container.querySelector('input[value="C1"]')!);
-    await waitFor(async () => expect((await loadSettings()).level).toBe('C1'));
-  });
 });
 
 describe('popup', () => {

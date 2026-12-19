@@ -58,12 +58,13 @@ export const PROVIDERS: readonly ProviderDef[] = [
     keyPlaceholder: 'AIza… / AQ.…',
     badge: 'free',
     recommended: true,
+    // Lite first: on a free key the flash models allow about 20 requests a day each (seen 2026-12),
+    // gone in one episode; lite answers in about a second and its quota lasts. Flash stays as backup.
     preferredModels: [
-      'gemini-3.8-flash',
-      'gemini-3.7-flash',
+      /^gemini-[\d.]+-flash-lite$/,
+      'gemini-flash-lite-latest',
       /^gemini-[\d.]+-flash$/,
       'gemini-flash-latest',
-      /^gemini-[\d.]+-flash-lite$/,
     ],
     hideModel: NOT_TEXT,
     blurb: {

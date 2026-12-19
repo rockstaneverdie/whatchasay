@@ -34,10 +34,6 @@ export function checkMood(state: 'idle' | 'checking' | 'ok' | 'error', ready: bo
   return ready ? 'idle' : 'curious';
 }
 
-export function levelMood(level: 'A2' | 'B1' | 'B2' | 'C1'): Mood {
-  return level === 'A2' ? 'curious' : level === 'B1' ? 'idle' : level === 'B2' ? 'happy' : 'aha';
-}
-
 export type ReviewPhase = 'question' | 'answer' | 'remembered' | 'forgot' | 'done' | 'empty';
 
 export function reviewMood(p: ReviewPhase): Mood {

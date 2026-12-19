@@ -28,6 +28,23 @@ describe('ResponseParser', () => {
     }
   });
 
+  it('drops a copied <explanation: …> wrapper, whatever the chunking', () => {
+    const raw =
+      '<explanation: Слово **cheapskate** означает «скряга».>\n@@TYPE: slang\n@@CONFIDENCE: high\n@@EXPR: cheapskate';
+    for (let size = 1; size <= raw.length; size += 2) {
+      const chunks: string[] = [];
+      for (let i = 0; i < raw.length; i += size) chunks.push(raw.slice(i, i + size));
+      const { visible, result } = feed(chunks);
+      expect(visible).not.toMatch(/[<>]/);
+      expect(result.text).toBe('Слово **cheapskate** означает «скряга».');
+      expect(result.expr).toBe('cheapskate');
+    }
+  });
+
+  it('keeps a > that is part of the text when the answer was not wrapped', () => {
+    expect(feed(['a > b\n@@TYPE: other']).result.text).toBe('a > b');
+  });
+
   it('defaults to other/medium without meta', () => {
     const { result } = feed(['Just ', 'text.']);
     expect(result).toEqual({ text: 'Just text.', type: 'other', confidence: 'medium' });

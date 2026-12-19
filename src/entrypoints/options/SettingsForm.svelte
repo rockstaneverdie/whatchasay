@@ -18,7 +18,6 @@
 
   let { settings = $bindable(), section, t }: Props = $props();
 
-  const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
   const HOTKEY_ACTIONS = Object.keys(DEFAULT_HOTKEYS) as HotkeyAction[];
 
   let savedFlash = $state(false);
@@ -61,16 +60,7 @@
 
   {#if section === 'learning'}
     <section>
-      <h2>{t('opt.level')}</h2>
-      <div class="levels" role="radiogroup" aria-label={t('opt.level')}>
-        {#each LEVELS as l (l)}
-          <label class="level" class:on={settings.level === l}>
-            <input type="radio" bind:group={settings.level} value={l} onchange={save} />
-            <strong>{l}</strong>
-            <span>{t(`lvl.${l}`)}</span>
-          </label>
-        {/each}
-      </div>
+      <h2>{t('opt.explain')}</h2>
       <label class="field">
         <span>{t('opt.outLang')}</span>
         <select bind:value={settings.outLang} onchange={save}>
@@ -78,10 +68,6 @@
           <option value="en-simple">{t('opt.outLang.en')}</option>
         </select>
       </label>
-      <figure class="example">
-        <figcaption>{t('w.level.example', { level: settings.level })}</figcaption>
-        <p>{t(`ex.${settings.outLang === 'ru' ? 'ru' : 'en'}.${settings.level}`)}</p>
-      </figure>
       <label class="check">
         <input type="checkbox" bind:checked={settings.onlyPast} onchange={save} />
         {t('opt.onlyPast')}
@@ -226,25 +212,6 @@
 </div>
 
 <style>
-  .example {
-    margin: 0;
-    padding: 14px 16px;
-    border-radius: 16px;
-    background: var(--sunken);
-  }
-
-  .example figcaption {
-    margin-bottom: 4px;
-    font-size: 13px;
-    font-weight: 750;
-    color: var(--muted);
-  }
-
-  .example p {
-    margin: 0;
-    font-weight: 650;
-  }
-
   .form {
     position: relative;
   }
@@ -367,54 +334,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 0 20px;
-  }
-
-  .levels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 8px;
-  }
-
-  .level {
-    display: grid;
-    gap: 2px;
-    padding: 12px 14px;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-m);
-    cursor: pointer;
-  }
-
-  .level:hover {
-    border-color: var(--muted);
-  }
-
-  .level.on {
-    border-color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--text);
-  }
-
-  .level.on strong {
-    background: var(--mark);
-    color: var(--on-mark);
-    justify-self: start;
-    padding: 0 6px;
-    border-radius: 4px;
-  }
-
-  .level span {
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  .level input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .level:has(input:focus-visible) {
-    outline: 2px solid var(--text);
-    outline-offset: 2px;
   }
 
   details {

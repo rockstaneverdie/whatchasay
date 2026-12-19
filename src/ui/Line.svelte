@@ -142,8 +142,14 @@
     margin-top: 0.12em;
   }
 
+  /*
+   * A long row wraps inside its box. The box covers the font's whole ascent-to-descent area (about
+   * 1.36em in Nunito), so the line height has to be taller than that plus the padding, or the
+   * translucent boxes of the wrapped parts overlap and the overlap shows darker.
+   */
   .line.plain .txt {
-    padding: 0.06em 0.4em 0.1em;
+    padding: 0 0.4em 0.02em;
+    line-height: 1.46;
     border-radius: 0.35em;
     background: var(--sub-bg);
     color: var(--sub-text, var(--text));

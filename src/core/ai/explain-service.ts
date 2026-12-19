@@ -4,6 +4,7 @@ import { loadSecrets, type Secrets } from '../storage/secrets';
 import { loadSettings, type Settings } from '../storage/settings';
 import { cacheKey } from './cache-key';
 import { ensureModel } from './connection';
+import { exhaustedModels, markExhausted, withoutExhausted } from './model-limits';
 import { createProvider, providerModel } from './providers';
 import { DEFAULT_RETRY, LatestOnlyRunner, withFirstTokenTimeout, withRetries } from './queue';
 import { ResponseParser } from './response-parser';
@@ -21,6 +22,9 @@ export interface ExplainDeps {
   putCached: typeof putCached;
   firstTokenMs: number;
   retry: typeof DEFAULT_RETRY;
+  /** Models whose daily quota is used up, and how to remember one more. */
+  exhausted: (provider: string) => Promise<Set<string>>;
+  markExhausted: (provider: string, model: string, retryAfterSec?: number) => Promise<void>;
 }
 
 const defaultDeps: ExplainDeps = {
@@ -32,6 +36,8 @@ const defaultDeps: ExplainDeps = {
   putCached,
   firstTokenMs: FIRST_TOKEN_TIMEOUT_MS,
   retry: DEFAULT_RETRY,
+  exhausted: exhaustedModels,
+  markExhausted,
 };
 
 /** Background side of the explain port (TZ 6.7). One active request across all tabs (FR-A6). */
@@ -124,10 +130,11 @@ export class ExplainService {
     settings = await d.ensureModel(settings);
     const chosen = providerModel(settings);
     // An overloaded model (free tiers) hands over to the next one the connection check found.
-    const queue = [
-      chosen,
-      ...(settings.fallbackModels[settings.provider] ?? []).filter((m) => m && m !== chosen),
-    ];
+    // A model whose daily quota ran out goes to the back until the quota resets.
+    const queue = withoutExhausted(
+      [chosen, ...(settings.fallbackModels[settings.provider] ?? []).filter((m) => m && m !== chosen)],
+      await d.exhausted(settings.provider),
+    );
     const secrets = await d.loadSecrets();
     let model = chosen;
     let parser = new ResponseParser();
@@ -170,8 +177,13 @@ export class ExplainService {
         );
         break;
       } catch (err) {
+        if (err instanceof ProviderError && err.code === 'day-limit') {
+          await d.markExhausted(settings.provider, model, err.retryAfter).catch(() => {});
+        }
         const overloaded =
-          err instanceof ProviderError && !streamed && (err.code === 'server' || err.code === 'rate-limit');
+          err instanceof ProviderError &&
+          !streamed &&
+          (err.code === 'server' || err.code === 'rate-limit' || err.code === 'day-limit');
         if (!overloaded || last || signal.aborted) throw err;
       }
     }

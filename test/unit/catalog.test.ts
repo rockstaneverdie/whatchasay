@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  candidateModels,
   detectProvider,
   fixedHostPermissions,
   getProvider,
@@ -42,11 +43,19 @@ describe('provider catalog', () => {
       'gemini-3.5-flash',
       'gemini-3.9-flash',
       'gemini-3.5-flash-lite',
+      'gemini-3.6-flash-lite',
       'text-embedding-004',
       'gemini-2.5-flash-preview-tts',
     ];
-    expect(pickModel(g, ids)).toBe('gemini-3.9-flash');
-    expect(pickModel(g, ['gemini-3.8-flash', 'gemini-3.9-flash'])).toBe('gemini-3.8-flash');
+    // Lite first: a free key gets about 20 flash requests a day per model.
+    expect(pickModel(g, ids)).toBe('gemini-3.6-flash-lite');
+    expect(candidateModels(g, ids)).toEqual([
+      'gemini-3.6-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.9-flash',
+      'gemini-3.5-flash',
+    ]);
+    expect(pickModel(g, ['gemini-3.8-flash', 'gemini-3.9-flash'])).toBe('gemini-3.9-flash');
     expect(sortModels(g, ids)).not.toContain('text-embedding-004');
     expect(pickModel(getProvider('openrouter'), ['openai/gpt-x', 'meta-llama/llama-4:free'])).toBe(
       'meta-llama/llama-4:free',
@@ -72,7 +81,6 @@ describe('migration from the two-provider settings', () => {
     });
     expect(s).toMatchObject({
       provider: 'groq',
-      level: 'B2',
       models: { gemini: 'gemini-3.5-flash', groq: 'llama-3.3-70b-versatile' },
     });
     expect(s).not.toHaveProperty('openai');

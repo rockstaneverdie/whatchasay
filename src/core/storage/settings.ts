@@ -1,7 +1,6 @@
 import { DEFAULT_PROVIDER, PROVIDERS } from '../ai/catalog';
 import { DEFAULT_HOTKEYS, type HotkeyAction } from '../player/hotkeys';
 
-export type Level = 'A2' | 'B1' | 'B2' | 'C1';
 export type OutLang = 'en-simple' | 'ru';
 /** An id from `core/ai/catalog.ts`. */
 export type ProviderId = string;
@@ -18,7 +17,6 @@ export interface Settings {
   fallbackModels: Record<ProviderId, string[]>;
   /** API roots the user changed (local servers, custom endpoint). */
   baseUrls: Record<ProviderId, string>;
-  level: Level;
   outLang: OutLang;
   contextBudgetTokens: number;
   contextWindowCues: number;
@@ -74,7 +72,6 @@ export const DEFAULT_SETTINGS: Settings = {
   models: {},
   fallbackModels: {},
   baseUrls: {},
-  level: 'B1',
   outLang: 'ru',
   contextBudgetTokens: 40_000,
   contextWindowCues: 150,

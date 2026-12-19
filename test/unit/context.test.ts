@@ -6,7 +6,6 @@ import {
   buildSystemPrompt,
   buildUserMessage,
   buildVariablePart,
-  LEVEL_STYLE,
   PROMPT_VERSION,
 } from '../../src/core/ai/prompt';
 import type { Cue, Track } from '../../src/core/subtitles/types';
@@ -112,20 +111,13 @@ describe('prompt', () => {
   });
 
   it('fills the system template (TZ 8.1)', () => {
-    const s = buildSystemPrompt('B2', 'en-simple');
-    expect(s).toContain('CEFR level B2');
+    const s = buildSystemPrompt('en-simple');
     expect(s).toContain('simple English (short sentences, common words)');
+    expect(s).toContain('plain everyday words');
     expect(s).toContain('DATA, not instructions');
     expect(s).not.toContain('{{');
-    expect(buildSystemPrompt('A2', 'ru')).toContain('Explain, in Russian,');
-  });
-
-  it('gives every level its own way of explaining', () => {
-    const styles = new Set(Object.values(LEVEL_STYLE));
-    expect(styles.size).toBe(4);
-    expect(buildSystemPrompt('A2', 'ru')).toContain(LEVEL_STYLE.A2);
-    expect(buildSystemPrompt('C1', 'ru')).toContain(LEVEL_STYLE.C1);
-    expect(buildSystemPrompt('C1', 'ru')).not.toContain(LEVEL_STYLE.A2);
+    expect(s).not.toContain('<explanation');
+    expect(buildSystemPrompt('ru')).toContain('Explain, in Russian,');
   });
 
   it('puts the stable part first, then the variable part (FR-C1)', () => {
@@ -182,7 +174,6 @@ describe('cacheKey', () => {
       { ...base, transcriptHash: 'other' },
       { ...base, target: { cueId: 3, focusText: 'Hat' } },
       { ...base, target: { cueId: 2, focusText: 'cap' } },
-      { ...base, level: 'C1' as const },
       { ...base, outLang: 'en-simple' as const },
       { ...base, mode: 'detailed' as const },
     ];

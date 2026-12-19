@@ -1,6 +1,7 @@
 import { keyFor, loadSecrets, type Secrets } from '../storage/secrets';
 import { loadSettings, saveSettings, type Settings } from '../storage/settings';
 import { candidateModels, getProvider, pickModel, PROVIDERS, sortModels } from './catalog';
+import { exhaustedModels, markExhausted, withoutExhausted } from './model-limits';
 import { createProvider, providerModel } from './providers';
 import { ProviderError, type ExplainRequest, type ModelInfo, type ProviderErrorCode } from './types';
 
@@ -62,7 +63,6 @@ export const PING_REQUEST: ExplainRequest = {
   target: { cueId: 1, focusText: 'Break a leg' },
   prev: [],
   next: [],
-  level: 'B1',
   outLang: 'en-simple',
   mode: 'short',
   onlyPast: false,
@@ -114,18 +114,31 @@ export async function testConnection(
   const ids = models.map((m) => m.id);
   // The chosen model first, then the preferred ones: free tiers are sometimes overloaded for one
   // model while another answers at once.
-  const queue = [
-    ...(wanted && (ids.length === 0 || ids.includes(wanted)) ? [wanted] : []),
-    ...candidateModels(def, ids).filter((m) => m !== wanted),
-  ].slice(0, opts.model ? 1 : 4);
+  // Models whose daily quota is spent go last: a ping would only spend the user's wait on a refusal.
+  const queue = withoutExhausted(
+    [
+      ...(wanted && (ids.length === 0 || ids.includes(wanted)) ? [wanted] : []),
+      ...candidateModels(def, ids, 6).filter((m) => m !== wanted),
+    ],
+    await exhaustedModels(id),
+  ).slice(0, opts.model ? 1 : 6);
   if (queue.length === 0)
     return { ok: false, code: 'bad-model', message: 'the server lists no text models', models };
 
   const secrets = await loadSecrets();
   const busy: string[] = [];
+  /** Answered "no requests left today". */
+  const spent: string[] = [];
   let last: TestResult | null = null;
   for (const model of queue) {
     const res = await ping(settings, secrets, id, model);
+    if (!res.ok && res.code === 'day-limit') {
+      const retry = res.error instanceof ProviderError ? res.error.retryAfter : undefined;
+      await markExhausted(id, model, retry);
+      spent.push(model);
+      last = { ...asFailure(res.error, models) };
+      continue;
+    }
     if (res.ok) {
       const fallbacks = queue.filter((m) => m !== model);
       await saveSettings({
@@ -145,18 +158,14 @@ export async function testConnection(
   }
   // The key works (models were listed) and only capacity is missing: connect with all of them as
   // fallbacks rather than turning a valid key away.
-  if (
-    last &&
-    !last.ok &&
-    ['server', 'rate-limit', 'timeout'].includes(last.code) &&
-    busy.length === queue.length
-  ) {
+  if (last && !last.ok && busy.length > 0 && busy.length + spent.length === queue.length) {
+    const order = [...busy, ...spent];
     await saveSettings({
-      models: { [id]: queue[0]! },
-      fallbackModels: { [id]: queue.slice(1) },
+      models: { [id]: order[0]! },
+      fallbackModels: { [id]: order.slice(1) },
       ...(opts.activate ? { provider: id } : {}),
     });
-    return { ok: true, model: queue[0]!, models, latencyMs: 0, busy, degraded: true };
+    return { ok: true, model: order[0]!, models, latencyMs: 0, busy, degraded: true };
   }
   return last ?? { ok: false, code: 'unknown', message: 'no model answered', models };
 }

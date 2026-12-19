@@ -79,11 +79,6 @@ export const uiScenarios = {
     await ctx.shot('welcome-1-connected');
 
     await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
-    await waitText(ctx, 'Ваш уровень английского');
-    await driver.findElement(By.xpath("//button[.//strong[text()='B2']]")).click();
-    await waitText(ctx, 'Театральное');
-    await ctx.shot('welcome-2-level');
-    await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
     await waitText(ctx, 'Субтитры для фильмов');
     await ctx.shot('welcome-3-subtitles');
     await driver.findElement(By.xpath("//button[contains(., 'Пропустить')]")).click();
@@ -103,17 +98,29 @@ export const uiScenarios = {
     const stored = await driver.executeAsyncScript(
       `const [done] = arguments; chrome.storage.local.get('settings').then((r) => done(r.settings));`,
     );
-    if (stored.level !== 'B2' || stored.provider !== 'custom') throw new Error(JSON.stringify(stored));
-    return { level: stored.level, provider: stored.provider };
+    if (stored.provider !== 'custom') throw new Error(JSON.stringify(stored));
+    return { provider: stored.provider };
   },
 
   async 'ui-options-and-popup'(ctx) {
     if (ctx.browser !== 'chrome') return { skipped: 'extension pages need Chrome' };
     const { driver } = ctx;
     await driver.get(`${ctx.ext}/options.html#ai`);
+    await setStorage(ctx, {
+      settings: { provider: 'custom', baseUrls: { custom: MOCK }, models: { custom: 'ok' } },
+    });
+    await driver.navigate().refresh();
     await waitText(ctx, 'Подключите нейросеть');
     await themed(ctx, 'options-ai', 'light');
     await themed(ctx, 'options-ai', 'dark');
+    // The mascot speaks only about a check, in its own bubble beside the button.
+    await setStorage(ctx, { settings: { theme: 'light' } });
+    await driver
+      .findElement(ctx.By.xpath("//div[contains(@class,'card')]//button[text()='Проверить']"))
+      .click();
+    await waitText(ctx, 'Подключено.');
+    await ctx.sleep(500);
+    await ctx.shot('options-ai-check');
     await driver.get(`${ctx.ext}/options.html#learning`);
     await themed(ctx, 'options-learning', 'light');
     await driver.get(`${ctx.ext}/options.html#look`);
@@ -206,7 +213,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(true);
   await waitText(ctx, 'Пробуем');
-  await driver.executeScript(`[...document.querySelectorAll('.steps button')][3].click()`);
+  await driver.executeScript(`[...document.querySelectorAll('.steps button')][2].click()`);
   await waitText(ctx, 'Попробуйте прямо здесь');
   await driver.executeScript(`document.querySelector('.scene .hl').click()`);
   await driver.wait(

@@ -358,3 +358,49 @@ unexplained, OpenSubtitles was missing from setup, the copy was jargon and the d
   folded under "More". Old links such as `#look` still land on their section.
 - **Plain copy.** Overlay messages and errors are rewritten for people who do not know what a
   provider or a model is ("The AI asks to wait", "I'm not connected to an AI yet").
+
+## D-027 — Player-drawn subtitles, free-tier limits, no level, a quieter mascot
+
+2026-12-19. Owner feedback: no title or subtitles on an hdrezka page although its player has both,
+the AI with a free Gemini key "does not work at all", two sets of subtitles on top of each other,
+the level choice looked like an idea for its own sake, and the mascot talked too much.
+
+- **Subtitle files a player downloaded.** Players such as Playerjs (hdrezka's embed on cinemar.cc)
+  fetch `.vtt`/`.srt` files and draw the text themselves, so the video has no text tracks. The
+  overlay reads the frame's resource timing list (plus a `PerformanceObserver`, because ad-heavy
+  pages fill the 250-entry buffer) and offers those files next to the page's text tracks
+  (`src/core/player/page-files.ts`). The file is read again from the same frame: no permission, no
+  interception, nothing sent anywhere. Thumbnail sprites (`/preview/…`, cues naming images) and
+  stream segments are left out.
+- **The English file next door.** Such players load the local-language file first and the English
+  one only when it is picked in their menu. A file named with a language code (`…/rus.vtt`,
+  `…_ru.srt`) is tried with the English code in the same place; if it parses, it is offered and
+  switched on. Only English (or a text track without a language) is ever switched on by itself.
+- **Hiding the player's own captions.** A text block over the lower part of the video whose text
+  changes at least twice during playback, holds no controls and is not a clock counts as captions;
+  it is hidden with `visibility: hidden` while our subtitles show and given back afterwards
+  (`src/core/player/site-captions.ts`). Text tracks are still set to `hidden` as before.
+- **The film's title from the main page.** A player in an embedded frame only knows its own page
+  ("Cinemar"). The frame asks the background, which asks the tab's top frame for `og:title`/`<h1>`,
+  an original title shown beside it (`itemprop=alternativeHeadline`, `*origtitle*` classes) and the
+  description. The original title goes to the model as the title, the translated one into the notes.
+- **Free Gemini limits.** On a free key (seen 2026-12) the flash models allow about 20 requests a
+  day each, and `gemini-2.5-*` answer 404 to new keys; the connection checks themselves used the
+  quota up. Flash-lite answers in about a second and its quota lasts, so it is now the first choice;
+  flash stays as backup. A 429 whose quota is counted per day becomes the error `day-limit`: the
+  model is remembered as spent until the quota resets (`src/core/ai/model-limits.ts`) and the next
+  one is asked at once. If all are spent, the user is told today's free requests are used up.
+- **Echoed format line.** Small models sometimes copy the output template, `<explanation: …>`. The
+  template no longer uses angle brackets (prompt v4) and the parser drops such a wrapper.
+- **No English level.** The difference between levels was barely visible in answers and the choice
+  cost a setup step. The setting, the setup step and the prompt variable are gone; the prompt always
+  asks for plain everyday words, the meaning first, and tone only when it matters. The language of
+  explanations stays in Settings.
+- **A quieter mascot.** It speaks only when something happens (a key field gets focus, a check runs
+  or fails, the demo answers, the popup needs an action); otherwise it stays silent. In Settings it
+  no longer floats in the provider card's corner: it appears beside the Check button in its own
+  bubble, saying how the check went.
+- **Subtitle boxes.** A long row wraps inside its box; the line height is now taller than the font's
+  box so the translucent boxes of wrapped parts no longer overlap into a darker band. While the
+  pointer moves over the video or playback is paused, the subtitles step up out of the way of the
+  player's control bar.

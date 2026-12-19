@@ -84,7 +84,6 @@ export class ExplainClient {
       ...(target.focusText ? { focusText: target.focusText } : {}),
       media: { ...this.state.mediaInfo },
       settings: {
-        level: s.level,
         outLang: s.outLang,
         contextBudgetTokens: s.contextBudgetTokens,
         contextWindowCues: s.contextWindowCues,

@@ -56,6 +56,8 @@ export interface PageTrackChoice {
   index: number;
   label: string;
   lang?: string;
+  /** A subtitle file the page downloaded (players that draw subtitles themselves), not a text track. */
+  url?: string;
 }
 
 /** All reactive UI state. Large data uses $state.raw (no deep proxies; 1 000 cues stay cheap). */
