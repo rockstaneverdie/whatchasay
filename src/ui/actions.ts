@@ -19,6 +19,8 @@ export interface OverlayActions {
   selectVideo(index: number): void;
   importPageTrack(index: number): void;
   nudgeOffset(deltaMs: number): void;
+  /** Records a few seconds of the sound and aligns the subtitles to the speech (Gemini). */
+  syncByAudio(): void;
   openSettings(): void;
   /** FR-V10: fullscreen on the player container so the subtitles stay visible. User gesture only. */
   toggleFullscreen(): void;

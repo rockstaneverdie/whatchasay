@@ -16,6 +16,8 @@ export type BgRequest =
   | { type: 'phrases/add'; phrase: Omit<SavedPhrase, 'id' | 'createdAt' | 'srs'> }
   | { type: 'phrases/exprs' }
   | { type: 'review/stats' }
+  /** Subtitle sync by sound: a recorded clip of what is playing, transcribed by Gemini. */
+  | { type: 'audio/transcribe'; audio: string; mime: string }
   | { type: 'feedback'; cacheKey: string; value: 'up' | 'down' }
   | { type: 'open-options'; section?: 'settings' | 'phrases' | 'review' }
   | { type: 'provider/status' }
@@ -57,6 +59,9 @@ export interface BgResponses {
   /** Normalised saved expressions, for marking them in subtitles. */
   'phrases/exprs': string[];
   'review/stats': { total: number; due: number };
+  'audio/transcribe':
+    | { ok: true; segments: import('../ai/transcribe').HeardSegment[] }
+    | { ok: false; code: ProviderErrorCode | 'unknown' | 'needs-gemini'; message: string };
   feedback: null;
   'open-options': null;
   'provider/status': ConnectionStatus;

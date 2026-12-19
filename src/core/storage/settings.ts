@@ -59,6 +59,10 @@ export interface Settings {
     autoSync: boolean;
     /** YouTube: load the video's own captions automatically (D-020). */
     youtubeAuto: boolean;
+    /** The user agreed to send a short sound clip to Gemini when they ask for sync by sound. */
+    audioSyncOk: boolean;
+    /** Switch on the page's own English subtitle track by itself when there is one. */
+    autoPageTracks: boolean;
   };
 }
 
@@ -96,6 +100,9 @@ export const DEFAULT_SETTINGS: Settings = {
     osBaseUrl: 'https://api.opensubtitles.com/api/v1',
     autoSync: true,
     youtubeAuto: true,
+    audioSyncOk: false,
+    // E2E scenarios import page tracks by hand.
+    autoPageTracks: import.meta.env?.MODE !== 'e2e',
   },
 };
 

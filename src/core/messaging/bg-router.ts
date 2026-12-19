@@ -1,5 +1,8 @@
 import { connectionStatus, listModelsFor, testConnection } from '../ai/connection';
+import { candidateModels, getProvider } from '../ai/catalog';
 import { openRouterSignIn } from '../ai/oauth';
+import { transcribeWithGemini } from '../ai/transcribe';
+import { keyFor, loadSecrets } from '../storage/secrets';
 import { ProviderError } from '../ai/types';
 import * as cache from '../storage/cache';
 import { getDb } from '../storage/idb';
@@ -69,6 +72,41 @@ export const handlers: Handlers = {
     return { id };
   },
   'phrases/exprs': () => savedExpressions(),
+  'audio/transcribe': async (m) => {
+    const [settings, secrets] = await Promise.all([loadSettings(), loadSecrets()]);
+    const apiKey = keyFor(secrets, 'gemini');
+    if (!apiKey) return { ok: false, code: 'needs-gemini', message: 'a Gemini key is needed to hear speech' };
+    const known = [settings.models.gemini, ...(settings.fallbackModels.gemini ?? [])].filter(
+      Boolean,
+    ) as string[];
+    const queue = known.length ? known : candidateModels(getProvider('gemini'), ['gemini-flash-latest']);
+    let last: unknown = null;
+    for (const model of queue.slice(0, 3)) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(new ProviderError('timeout', 'no answer')), 45_000);
+      try {
+        return {
+          ok: true,
+          segments: await transcribeWithGemini(apiKey, model, m.audio, m.mime, ctrl.signal),
+        };
+      } catch (e) {
+        last = e;
+        if (
+          !(e instanceof ProviderError) ||
+          !['server', 'rate-limit', 'timeout', 'bad-model'].includes(e.code)
+        )
+          break;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const err = last instanceof ProviderError ? last : null;
+    return {
+      ok: false,
+      code: err?.code ?? 'unknown',
+      message: last instanceof Error ? last.message : String(last),
+    };
+  },
   'review/stats': async () => {
     void updateBadge();
     return reviewStats();

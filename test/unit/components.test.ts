@@ -31,6 +31,7 @@ function actionsMock(): OverlayActions {
     selectVideo: fn(),
     importPageTrack: fn(),
     nudgeOffset: fn(),
+    syncByAudio: fn(),
     openSettings: fn(),
     toggleFullscreen: fn(),
     dismissToast: fn(),
@@ -120,7 +121,7 @@ describe('Panel', () => {
     const { getByText } = render(Panel, {
       props: { ui, actions: actionsMock(), getSelection: () => null, onPickFile },
     });
-    getByText('Выбрать файл').click();
+    getByText('Свой файл').click();
     expect(onPickFile).toHaveBeenCalled();
   });
 

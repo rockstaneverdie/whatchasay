@@ -112,11 +112,11 @@ export const liveScenarios = {
     // Launcher menu: the page's text tracks and the subtitle files video.js fetched.
     await openMenu(ctx);
     out.menu = await driver.executeScript(
-      `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .group')].map((g) => g.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160))`,
+      `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .sources')].map((g) => g.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160))`,
     );
     await ctx.shot('live-commons-menu');
     const english = await driver.executeScript(
-      `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .group button')].find((b) => b.textContent.trim() === 'English (en)')?.textContent.trim()`,
+      `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .sources button')].find((b) => b.textContent.trim().endsWith('English (en)'))?.textContent.trim()`,
     );
     if (!english) throw new Error(`no English page track in menu: ${JSON.stringify(out.menu)}`);
     await clickMenuButton(ctx, english);
@@ -227,7 +227,7 @@ export const liveScenarios = {
     // Subtitle files spotted by FR-S8 while video.js loaded them.
     await openMenu(ctx);
     out.sniffed = await driver.executeScript(
-      `const g = [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .group')].find((x) => x.textContent.includes('загруженные страницей'));
+      `const g = [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .sources')].find((x) => x);
        return g ? [...g.querySelectorAll('button')].map((b) => b.textContent.trim()).slice(0, 6) : null;`,
     );
     await driver.actions().sendKeys(Key.ESCAPE).perform();

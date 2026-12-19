@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SUBTITLE_ENCODINGS, type SubtitleEncoding } from '../core/subtitles/decode';
-  import { formatHotkey } from '../core/player/hotkeys';
+  import { formatMediaInfo } from '../core/subtitles/media-info';
   import { trackTitle } from '../core/player/page-tracks';
   import type { OverlayActions } from './actions';
   import type { OverlayState } from './state.svelte';
@@ -15,10 +15,21 @@
 
   let { ui, actions, onPickFile }: Props = $props();
 
-  const offsetLabel = $derived(`${ui.offsetMs >= 0 ? '+' : ''}${(ui.offsetMs / 1000).toFixed(1)}`);
+  /** The list of other subtitle sources is folded away while subtitles are on. */
+  let showSources = $state(false);
+
+  const watching = $derived(formatMediaInfo(ui.mediaInfo));
+  const shift = $derived(ui.offsetMs / 1000);
+  const shiftLabel = $derived(
+    shift === 0
+      ? ui.t('menu.sync.none')
+      : ui.t('menu.sync.value', { s: `${shift > 0 ? '+' : ''}${shift.toFixed(1)}` }),
+  );
+  const sourcesOpen = $derived(!ui.track || showSources);
 
   function toggleMenu() {
     ui.menuOpen = !ui.menuOpen;
+    showSources = false;
     if (ui.menuOpen) actions.refreshSniffed();
   }
 
@@ -41,7 +52,10 @@
   }
 </script>
 
-<div class="launcher interactive" class:left={ui.settings.panel.side === 'left'}>
+<div
+  class="launcher interactive"
+  class:left={ui.settings.panel.layout === 'side' && ui.settings.panel.side === 'left'}
+>
   <button
     type="button"
     class="fab glass"
@@ -50,7 +64,13 @@
     title={ui.t('launcher.title')}
     onclick={toggleMenu}
     ><Mascot
-      mood={ui.card ? cardMood(ui.card.status, !!ui.card.saved) : ui.menuOpen ? 'curious' : 'idle'}
+      mood={ui.syncing
+        ? 'think'
+        : ui.card
+          ? cardMood(ui.card.status, !!ui.card.saved)
+          : ui.menuOpen
+            ? 'curious'
+            : 'idle'}
       size={30}
       react
       sparks
@@ -59,92 +79,123 @@
 
   {#if ui.menuOpen}
     <div class="menu glass" role="menu" tabindex="-1" onkeydown={onKeydown}>
-      <button type="button" role="menuitem" onclick={run(onPickFile)}>{ui.t('menu.load')}</button>
-      <button type="button" role="menuitem" onclick={run(actions.openSearch)}>{ui.t('menu.search')}</button>
+      <!-- What we are watching: the AI uses it, so it is the first thing to see and fix. -->
+      <div class="block watching">
+        <span class="caption">{ui.t('menu.watching')}</span>
+        <button type="button" class="title" role="menuitem" onclick={run(() => (ui.mediaFormOpen = true))}>
+          <span class="name">{watching || ui.t('menu.watching.unknown')}</span>
+          <span class="edit">{ui.t('menu.watching.edit')}</span>
+        </button>
+      </div>
 
-      {#if ui.hasFile}
-        <label class="row">
-          <span>{ui.t('menu.encoding')}</span>
-          <select value={ui.encoding} onchange={onEncoding}>
-            <option value="auto">{ui.t('menu.encoding.auto')}</option>
-            {#each SUBTITLE_ENCODINGS as enc (enc)}
-              <option value={enc}>{enc}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
+      <div class="block">
+        {#if ui.track}
+          <div class="row">
+            <span class="grow">
+              <span class="caption">{ui.t('menu.subs')}</span>
+              <span class="label">{ui.track.label}</span>
+            </span>
+            <button
+              type="button"
+              class="switch"
+              role="switch"
+              aria-checked={ui.panelVisible}
+              aria-label={ui.t('menu.subs.show')}
+              onclick={actions.togglePanel}><span class="knob"></span></button
+            >
+          </div>
+          <button
+            type="button"
+            class="link"
+            aria-expanded={showSources}
+            onclick={() => (showSources = !showSources)}
+            >{ui.t('menu.subs.change')} {showSources ? '▴' : '▾'}</button
+          >
+        {:else}
+          <span class="caption">{ui.t('menu.subs')}</span>
+          <p class="hint">{ui.t('menu.subs.none')}</p>
+        {/if}
 
-      {#if ui.sniffActive}
-        <div class="group">
-          <span class="caption">{ui.t('menu.sniffed')}</span>
-          {#if ui.sniffed.length === 0}
-            <span class="muted">{ui.t('menu.sniffed.none')}</span>
-          {:else}
-            {#each ui.sniffed as g (g.key)}
-              <button type="button" role="menuitem" onclick={run(() => actions.importSniffed(g.key))}>
-                {g.label}{g.lang ? ` · ${g.lang}` : ''}{g.parts > 1
-                  ? ` · ${ui.t('menu.sniffed.parts', { n: g.parts })}`
-                  : ''}
+        {#if sourcesOpen}
+          <div class="sources">
+            {#each ui.pageTracks as tr (tr.index)}
+              <button type="button" role="menuitem" onclick={run(() => actions.importPageTrack(tr.index))}>
+                <span class="ico" aria-hidden="true">▶</span>{ui.t('menu.subs.pageTrack', {
+                  label: trackTitle(tr),
+                })}
               </button>
             {/each}
-          {/if}
-        </div>
-      {/if}
-
-      <div class="group">
-        <span class="caption">{ui.t('menu.pageTracks')}</span>
-        {#if ui.pageTracks.length === 0}
-          <span class="muted">{ui.t('menu.pageTracks.none')}</span>
-        {:else}
-          {#each ui.pageTracks as tr (tr.index)}
-            <button type="button" role="menuitem" onclick={run(() => actions.importPageTrack(tr.index))}>
-              {trackTitle(tr)}
+            {#if ui.sniffActive}
+              {#each ui.sniffed as g (g.key)}
+                <button type="button" role="menuitem" onclick={run(() => actions.importSniffed(g.key))}>
+                  <span class="ico" aria-hidden="true">▶</span>{ui.t('menu.subs.pageTrack', {
+                    label: `${g.label}${g.lang ? ` · ${g.lang}` : ''}`,
+                  })}
+                </button>
+              {/each}
+            {/if}
+            <button type="button" role="menuitem" onclick={run(actions.openSearch)}>
+              <span class="ico" aria-hidden="true">⌕</span>{ui.t('menu.subs.search')}
             </button>
-          {/each}
+            <button type="button" role="menuitem" onclick={run(onPickFile)}>
+              <span class="ico" aria-hidden="true">＋</span>{ui.t('menu.subs.file')}
+            </button>
+            {#if ui.hasFile}
+              <label class="row small">
+                <span>{ui.t('menu.encoding')}</span>
+                <select value={ui.encoding} onchange={onEncoding}>
+                  <option value="auto">{ui.t('menu.encoding.auto')}</option>
+                  {#each SUBTITLE_ENCODINGS as enc (enc)}
+                    <option value={enc}>{enc}</option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+          </div>
         {/if}
       </div>
 
-      <button type="button" role="menuitem" onclick={run(() => (ui.mediaFormOpen = true))}
-        >{ui.t('menu.media')}</button
-      >
-      <button type="button" role="menuitem" onclick={run(actions.togglePanel)}>
-        {ui.t('menu.togglePanel')} <kbd>{formatHotkey(ui.settings.hotkeys.togglePanel)}</kbd>
-      </button>
-      <label class="row">
-        <span>{ui.t('menu.layout')}</span>
-        <select
-          value={ui.settings.panel.layout}
-          onchange={(e) =>
-            actions.setLayout((e.currentTarget as HTMLSelectElement).value as 'bottom' | 'side')}
-        >
-          <option value="bottom">{ui.t('menu.layout.bottom')}</option>
-          <option value="side">{ui.t('menu.layout.side')}</option>
-        </select>
-      </label>
-
       {#if ui.track}
-        <div class="row">
-          <span>{ui.t('menu.offset')}</span>
-          <span class="offset">
-            <button type="button" class="mini" onclick={() => actions.nudgeOffset(-100)} aria-label="−100 ms"
-              >−</button
+        <!-- Subtitles out of step with speech: the most common fix, in plain words. -->
+        <div class="block">
+          <span class="caption">{ui.t('menu.sync')}</span>
+          <div class="sync">
+            <button type="button" onclick={() => actions.nudgeOffset(-500)}
+              >{ui.t('menu.sync.earlier')}</button
             >
-            <output>{offsetLabel}</output>
-            <button type="button" class="mini" onclick={() => actions.nudgeOffset(100)} aria-label="+100 ms"
-              >+</button
-            >
-          </span>
+            <output>{shiftLabel}</output>
+            <button type="button" onclick={() => actions.nudgeOffset(500)}>{ui.t('menu.sync.later')}</button>
+          </div>
+          <button type="button" class="wide" disabled={ui.syncing} onclick={run(actions.syncByAudio)}
+            >{ui.t('menu.sync.audio')}</button
+          >
+        </div>
+
+        <div class="block">
+          <span class="caption">{ui.t('menu.layout')}</span>
+          <div class="seg" role="radiogroup" aria-label={ui.t('menu.layout')}>
+            {#each ['bottom', 'side'] as const as l (l)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={ui.settings.panel.layout === l}
+                class:on={ui.settings.panel.layout === l}
+                onclick={() => actions.setLayout(l)}>{ui.t(`menu.layout.${l}`)}</button
+              >
+            {/each}
+          </div>
         </div>
       {/if}
 
       {#if ui.videos.length > 1}
-        <div class="group">
+        <div class="block">
           <span class="caption">{ui.t('menu.video')}</span>
           {#each ui.videos as v (v.index)}
             <button
               type="button"
               role="menuitemradio"
               aria-checked={v.current}
+              class="item"
               onclick={run(() => actions.selectVideo(v.index))}
             >
               {v.current ? '● ' : ''}{ui.t('menu.video.item', {
@@ -157,10 +208,10 @@
         </div>
       {/if}
 
-      <button type="button" role="menuitem" onclick={actions.toggleFullscreen}
+      <button type="button" class="item" role="menuitem" onclick={actions.toggleFullscreen}
         >{ui.t('menu.fullscreen')}</button
       >
-      <button type="button" role="menuitem" onclick={run(actions.openSettings)}
+      <button type="button" class="item settings" role="menuitem" onclick={run(actions.openSettings)}
         >{ui.t('menu.settings')}</button
       >
     </div>
@@ -183,51 +234,82 @@
   .fab {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border: 1px solid var(--hairline);
     border-radius: 50%;
     cursor: pointer;
     box-shadow: var(--shadow);
+    transition: transform 0.2s var(--spring);
+  }
+
+  .fab:hover {
+    transform: scale(1.08);
   }
 
   .fab :global(svg) {
-    width: 27px;
+    width: 28px;
     height: auto;
     color: var(--text);
   }
 
   .menu {
     margin-top: 8px;
-    min-width: 250px;
+    width: 290px;
     max-height: calc(100cqh - 80px);
     overflow: auto;
     padding: 6px;
     border: 1px solid var(--hairline);
-    border-radius: 14px;
+    border-radius: 18px;
     background: var(--bg-card);
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
-    gap: 2px;
   }
 
-  .menu > button,
-  .group > button {
+  .block {
+    display: grid;
+    gap: 6px;
+    padding: 10px 10px 12px;
+  }
+
+  .block + .block {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .caption {
     display: block;
-    width: 100%;
-    text-align: left;
-    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0;
     border: 0;
-    border-radius: 8px;
-    background: transparent;
+    background: none;
+    text-align: left;
     cursor: pointer;
   }
 
-  .menu > button:hover,
-  .group > button:hover {
-    background: var(--chip-bg);
+  .name {
+    font-size: 16px;
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .edit {
+    flex: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
   }
 
   .row {
@@ -235,7 +317,157 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 5px 10px;
+  }
+
+  .row.small {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .grow {
+    min-width: 0;
+  }
+
+  .label {
+    display: block;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .switch {
+    position: relative;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--chip-bg);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .switch .knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    transition: transform 0.25s var(--spring);
+  }
+
+  .switch[aria-checked='true'] {
+    background: var(--accent);
+  }
+
+  .switch[aria-checked='true'] .knob {
+    background: var(--on-accent);
+    transform: translateX(18px);
+  }
+
+  .link {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .sources {
+    display: grid;
+    gap: 2px;
+  }
+
+  .sources > button,
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sources > button:hover,
+  .item:hover {
+    background: var(--chip-bg);
+  }
+
+  .ico {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: var(--chip-bg);
+    font-size: 11px;
+  }
+
+  .sync {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sync output {
+    min-width: 64px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sync button,
+  .wide,
+  .seg button {
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--chip-bg);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .sync button:hover,
+  .wide:hover,
+  .seg button:hover {
+    background: var(--hairline);
+  }
+
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .seg button.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .settings {
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-weight: 700;
   }
 
   select {
@@ -247,50 +479,5 @@
 
   select option {
     color: #111;
-  }
-
-  .group {
-    display: flex;
-    flex-direction: column;
-    padding: 4px 0;
-    border-top: 1px solid var(--hairline);
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  .caption {
-    padding: 2px 10px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-  }
-
-  .muted {
-    padding: 4px 10px;
-    color: var(--text-muted);
-    font-size: 13px;
-  }
-
-  .offset {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .mini {
-    width: 24px;
-    height: 24px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--chip-bg);
-    cursor: pointer;
-  }
-
-  kbd {
-    float: right;
-    font-size: 11px;
-    color: var(--text-muted);
-    font-family: inherit;
   }
 </style>

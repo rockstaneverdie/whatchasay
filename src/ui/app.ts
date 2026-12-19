@@ -1,4 +1,5 @@
 import { mount, unmount } from 'svelte';
+import { alignOffset, blobToBase64, recordClip, RecordFailure } from './audio-sync';
 import { CueIndex, subtitleTime } from '../core/player/clock';
 import { describeVideo, hasClosedPlayer } from '../core/player/find-video';
 import { isEditableTarget } from '../core/player/hotkeys';
@@ -377,24 +378,27 @@ export class SubtextApp {
 
   private refreshPageTracks = () => {
     this.state.pageTracks = this.video ? listPageTracks(this.video) : [];
+    this.maybeAutoPageTrack();
   };
 
-  private async importPageTrack(index: number) {
+  private async importPageTrack(index: number, auto = false): Promise<boolean> {
     const video = this.video;
     const info = this.state.pageTracks.find((t) => t.index === index);
-    if (!video || !info) return;
+    if (!video || !info) return false;
     const raw = await readPageTrack(video, index);
     if (raw.length === 0) {
-      this.toast(this.state.t('toast.trackFailed'));
-      return;
+      if (!auto) this.toast(this.state.t('toast.trackFailed'));
+      return false;
     }
+    if (auto && this.state.track) return true;
     const track = await buildTrack(raw, {
       label: info.label,
       source: 'dom-track',
       ...(info.lang ? { lang: info.lang } : {}),
     });
     await this.loadTrack(track);
-    this.toast(this.state.t('toast.trackImported', { label: info.label }));
+    this.toast(this.state.t(auto ? 'toast.pageTrackAuto' : 'toast.trackImported', { label: info.label }));
+    return true;
   }
 
   private reposition = () => {
@@ -412,6 +416,39 @@ export class SubtextApp {
 
   /** FR-S5: pick up the track remembered for this page. */
   private async restoreForPage(sourceChanged = false) {
+    this.restoreSettled = false;
+    try {
+      await this.restoreForPageInner(sourceChanged);
+    } finally {
+      this.restoreSettled = true;
+      this.maybeAutoPageTrack();
+    }
+  }
+
+  /** Library restore has finished for the current page; page tracks may be switched on after it. */
+  private restoreSettled = false;
+  private autoTried = new Set<string>();
+
+  /**
+   * A beginner just wants subtitles: if the page has its own track and nothing else is loaded, the
+   * English one (else the first) is switched on without asking.
+   */
+  private maybeAutoPageTrack() {
+    if (!this.restoreSettled || this.state.track || !this.video) return;
+    if (!this.state.settings.sources.autoPageTracks) return;
+    const list = this.state.pageTracks;
+    const pick = list.find((tr) => /^en/i.test(tr.lang ?? '') || /english/i.test(tr.label)) ?? list[0];
+    if (!pick) return;
+    const key = `${this.mediaKey}#${pick.index}`;
+    if (this.autoTried.has(key)) return;
+    this.autoTried.add(key);
+    void this.importPageTrack(pick.index, true).then((ok) => {
+      // Cues of a page track sometimes arrive late; let a later track event try again.
+      if (!ok) this.autoTried.delete(key);
+    });
+  }
+
+  private async restoreForPageInner(sourceChanged: boolean) {
     const key = await this.computeMediaKey();
     if (key === this.mediaKey && this.state.track && !sourceChanged) return;
     const hadTrack = this.state.track !== null;
@@ -700,6 +737,62 @@ export class SubtextApp {
     this.toastTimer = setTimeout(() => (this.state.toast = null), action ? ms * 2 : ms);
   }
 
+  /** Sync by sound: asks once for consent, listens 20 s, lets Gemini transcribe, aligns by words. */
+  private async syncByAudio(confirmed = false) {
+    const video = this.video;
+    const track = this.state.track;
+    if (!video || !track || this.state.syncing) return;
+    if (!confirmed && !this.state.settings.sources.audioSyncOk) {
+      this.toast(
+        this.state.t('sync.ask'),
+        {
+          label: this.state.t('sync.ask.yes'),
+          run: () => {
+            void saveSettings({ sources: { audioSyncOk: true } });
+            void this.syncByAudio(true);
+          },
+        },
+        15000,
+      );
+      return;
+    }
+    const SECONDS = 20;
+    this.state.syncing = true;
+    try {
+      this.toast(this.state.t('sync.listening', { s: SECONDS }), undefined, (SECONDS + 1) * 1000);
+      const clip = await recordClip(video, SECONDS);
+      this.toast(this.state.t('sync.thinking'), undefined, 30000);
+      const res = await sendBg({
+        type: 'audio/transcribe',
+        audio: await blobToBase64(clip.blob),
+        mime: clip.mime,
+      });
+      if (!res.ok) {
+        if (res.code === 'needs-gemini') {
+          this.toast(this.state.t('sync.needsGemini'), {
+            label: this.state.t('error.openSettings'),
+            run: () => this.actions.openSettings(),
+          });
+        } else this.toast(this.state.t('sync.failed'));
+        return;
+      }
+      const fit = alignOffset(res.segments, clip.start, clip.rate, track.cues);
+      if (!fit) {
+        this.toast(this.state.t(res.segments.length ? 'sync.noMatch' : 'sync.silent'));
+        return;
+      }
+      this.actions.nudgeOffset(fit.offsetMs - this.state.offsetMs);
+      const s = fit.offsetMs / 1000;
+      this.toast(this.state.t('sync.done', { s: `${s >= 0 ? '+' : ''}${s.toFixed(1)}` }), undefined, 4000);
+    } catch (e) {
+      const code = e instanceof RecordFailure ? e.code : 'failed';
+      this.toast(this.state.t(code === 'no-audio' || code === 'protected' ? 'sync.noAudio' : 'sync.failed'));
+      log.warn('sync by sound failed', e);
+    } finally {
+      this.state.syncing = false;
+    }
+  }
+
   /** `#wsay-t=<seconds>` (added by a saved phrase's scene link) seeks the first video once. */
   private seekToLinkedScene(video: HTMLVideoElement) {
     const time = sceneTimeFromUrl();
@@ -786,6 +879,7 @@ export class SubtextApp {
     },
     importPageTrack: (index) =>
       void this.importPageTrack(index).catch((e) => log.warn('track import failed', e)),
+    syncByAudio: () => void this.syncByAudio(),
     nudgeOffset: (deltaMs) => {
       this.state.offsetMs = Math.round(this.state.offsetMs + deltaMs);
       this.updateClock();

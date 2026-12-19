@@ -45,6 +45,7 @@
     style:--offset="{panel.offsetPct}%"
   >
     <span>{ui.t('panel.empty')}</span>
+    <button type="button" class="icon-btn" onclick={actions.openSearch}>{ui.t('menu.subs.search')}</button>
     <button type="button" class="icon-btn" onclick={onPickFile}>{ui.t('panel.choose')}</button>
   </div>
 {:else if shown.length > 0}

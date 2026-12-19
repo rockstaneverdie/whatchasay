@@ -710,7 +710,7 @@ export const scenarios = {
     } finally {
       await e2eCall(ctx, 'settings', { uiLang: 'ru', panel: { compact: 'auto' } });
     }
-    if (!menu.includes('Load subtitles') || !menu.includes('Settings'))
+    if (!menu.includes('Watching') || !menu.includes('Settings'))
       throw new Error(`menu not English: ${menu}`);
     return { compact: p.compact, menu: menu.slice(0, 60) };
   },
@@ -746,7 +746,7 @@ export const scenarios = {
       sources: { osBaseUrl: 'http://localhost:5557/api/v1', osLanguages: 'en', autoSync: true },
     });
     await e2eCall(ctx, 'os-test-key', 'e2e-key');
-    await openMenuItem(ctx, 'Найти субтитры онлайн…');
+    await openMenuItem(ctx, 'Найти в интернете');
     const query = await driver.executeScript(
       `return document.querySelector('${HOST}').shadowRoot.querySelector('.dialog input').value`,
     );
@@ -770,7 +770,7 @@ export const scenarios = {
     await driver.executeScript(`document.querySelector('video').currentTime = 14.5`);
     const p = await waitFor(ctx, (q) => q.active.length > 0, 'active line', 3000);
     // M4: show info filled in from the result.
-    await openMenuItem(ctx, 'Что смотрим?');
+    await openMenuItem(ctx, 'Изменить');
     const form = await driver.executeScript(
       `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.form input')].map((i) => i.value)`,
     );
@@ -794,13 +794,13 @@ export const scenarios = {
     await e2eCall(ctx, 'settings', { sources: { osBaseUrl: 'http://localhost:5557/api/v1' } });
     const out = {};
     await e2eCall(ctx, 'os-test-key', 'e2e-bad');
-    await openMenuItem(ctx, 'Найти субтитры онлайн…');
+    await openMenuItem(ctx, 'Найти в интернете');
     await (await shadowFind(ctx, '.dialog form .primary')).click();
     out.badKey = (await waitDialog(ctx, (t) => t.includes('не принял'), 'bad key')).slice(0, 80);
     await driver.actions().sendKeys(Key.ESCAPE).perform();
 
     await e2eCall(ctx, 'os-test-key', 'e2e-quota');
-    await openMenuItem(ctx, 'Найти субтитры онлайн…');
+    await openMenuItem(ctx, 'Найти в интернете');
     await (await shadowFind(ctx, '.dialog form .primary')).click();
     await driver.wait(
       async () => (await shadowFindAll(ctx, '.dialog .result')).length === 2,
@@ -828,7 +828,7 @@ export const scenarios = {
     const items = await driver.wait(
       async () => {
         const t = await driver.executeScript(
-          `const g = [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .group')].find((x) => x.textContent.includes('загруженные страницей'));
+          `const g = [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .sources')].find((x) => x);
            return g ? [...g.querySelectorAll('button')].map((b) => b.textContent.trim()) : null;`,
         );
         return t && t.length >= 2 ? t : null;
@@ -953,6 +953,14 @@ async function openMenu(ctx) {
 }
 
 async function clickMenuButton(ctx, text) {
+  // With subtitles on, other sources sit behind "Other subtitles": unfold it first.
+  await ctx.driver.executeScript(
+    `const r = document.querySelector('${HOST}').shadowRoot;
+    const has = [...r.querySelectorAll('.menu button')].some((b) => b.textContent.includes(arguments[0]));
+    const fold = r.querySelector('.menu .link[aria-expanded="false"]');
+    if (!has && fold) fold.click();`,
+    text,
+  );
   const b = await ctx.driver.wait(
     async () =>
       ctx.driver.executeScript(
