@@ -2,7 +2,7 @@ import type { Level, OutLang } from '../storage/settings';
 import type { ExplainRequest, TranscriptLine } from './types';
 
 /** Bump on any change to the wording below; it is part of the cache key (FR-K1). */
-export const PROMPT_VERSION = 'v2-2026-10-23';
+export const PROMPT_VERSION = 'v3-2026-12-19';
 
 const OUT_LANG_DESC: Record<OutLang, string> = {
   ru: 'Russian',
@@ -26,11 +26,12 @@ Rules:
    Say what it means HERE, who says it and why it matters or is funny.
 3. For wordplay: name both meanings. If the joke depends on sound (homophones), say so.
 4. Never translate word by word. Never output dictionary entries or part-of-speech lists.
-5. Write so that a {{LEVEL}} learner understands your explanation; gloss any harder word you must use.
+5. Write for a {{LEVEL}} learner: {{LEVEL_STYLE}}
 6. NO SPOILERS. Use only transcript lines up to and including the target line. Never reveal
    later events, even though you may see them.
 7. If the selection is part of a longer expression, explain the whole expression and name it.
-8. If you are not sure (the joke is visual or audio-based, the reference is obscure, you do not
+8. Use what you know about this show or film (characters, setting, running jokes) when it helps;
+   for a YouTube video use the channel and description. If you are not sure (the joke is visual or audio-based, the reference is obscure, you do not
    know this show), say so briefly, give your best guess, and set CONFIDENCE to low.
    Never invent facts about the show or characters.
 9. If nothing needs explaining, say in one short sentence that the line is literal and what it means.
@@ -42,11 +43,18 @@ Output format (exactly, nothing else):
 @@CONFIDENCE: high|medium|low
 @@EXPR: <the exact expression you explained, as written in the line>`;
 
+/** How the explanation changes with the viewer's level (shown to users in the welcome flow too). */
+export const LEVEL_STYLE: Record<Level, string> = {
+  A2: 'very short sentences and the most common words only; give the plain meaning first; no grammar terms; never use an English word in the explanation without saying what it means.',
+  B1: 'simple everyday words; say what the expression means here and, in a few words, why the character says it.',
+  B2: 'natural language; add tone or connotation (rude, ironic, old-fashioned, regional) when it matters.',
+  C1: 'assume advanced English; focus on nuance, register, wordplay and cultural background; you may add a close synonym or the origin in a few words.',
+};
+
 export function buildSystemPrompt(level: Level, outLang: OutLang): string {
-  return SYSTEM_TEMPLATE.replaceAll('{{LEVEL}}', level).replaceAll(
-    '{{OUT_LANG_DESC}}',
-    OUT_LANG_DESC[outLang],
-  );
+  return SYSTEM_TEMPLATE.replaceAll('{{LEVEL_STYLE}}', LEVEL_STYLE[level])
+    .replaceAll('{{LEVEL}}', level)
+    .replaceAll('{{OUT_LANG_DESC}}', OUT_LANG_DESC[outLang]);
 }
 
 /** Data never contains our own line structure: newlines inside a cue become spaces. */

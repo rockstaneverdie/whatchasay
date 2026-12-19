@@ -53,8 +53,13 @@ export const uiScenarios = {
     await driver.get(`${ctx.ext}/welcome.html`);
     await clearStorage(ctx);
     await driver.navigate().refresh();
-    await waitText(ctx, 'Google Gemini');
+    await waitText(ctx, 'Открыть AI Studio');
     await ctx.shot('welcome-1-light');
+    // Focusing the key field turns the mascot away: "no peeking".
+    await driver.findElement(By.css('input[aria-label="Gemini API key"]')).click();
+    await waitText(ctx, 'я не подглядываю');
+    await ctx.sleep(600);
+    await ctx.shot('welcome-1-peek');
 
     // "Another AI" → custom OpenAI-compatible server (the mock) → Check.
     await driver.findElement(By.css('details summary')).click();
@@ -74,11 +79,15 @@ export const uiScenarios = {
     await ctx.shot('welcome-1-connected');
 
     await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
-    await waitText(ctx, 'Как вам объяснять?');
+    await waitText(ctx, 'Ваш уровень английского');
     await driver.findElement(By.xpath("//button[.//strong[text()='B2']]")).click();
+    await waitText(ctx, 'Театральное');
     await ctx.shot('welcome-2-level');
     await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
-    await waitText(ctx, 'Кликните выделенное слово');
+    await waitText(ctx, 'Субтитры для фильмов');
+    await ctx.shot('welcome-3-subtitles');
+    await driver.findElement(By.xpath("//button[contains(., 'Пропустить')]")).click();
+    await waitText(ctx, 'Попробуйте прямо здесь');
     await driver
       .findElement(By.xpath("//button[contains(@class,'hl') and contains(., 'Break a leg')]"))
       .click();
@@ -90,7 +99,7 @@ export const uiScenarios = {
       'no explanation in the demo card',
     );
     await waitText(ctx, 'В словарь');
-    await ctx.shot('welcome-3-demo');
+    await ctx.shot('welcome-4-demo');
     const stored = await driver.executeAsyncScript(
       `const [done] = arguments; chrome.storage.local.get('settings').then((r) => done(r.settings));`,
     );
@@ -183,7 +192,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   // As a new user sees it: Gemini without a key yet.
   await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru', provider: 'gemini' } });
   await driver.navigate().refresh();
-  await waitText(ctx, 'Google Gemini');
+  await waitText(ctx, 'Открыть AI Studio');
   await save('2-welcome-connect');
 
   // 3. Provider center.
@@ -197,8 +206,8 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(true);
   await waitText(ctx, 'Пробуем');
-  await driver.executeScript(`[...document.querySelectorAll('.progress button')][2].click()`);
-  await waitText(ctx, 'Кликните выделенное слово');
+  await driver.executeScript(`[...document.querySelectorAll('.steps button')][3].click()`);
+  await waitText(ctx, 'Попробуйте прямо здесь');
   await driver.executeScript(`document.querySelector('.scene .hl').click()`);
   await driver.wait(
     async () =>

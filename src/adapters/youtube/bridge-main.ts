@@ -15,7 +15,7 @@ interface CaptionTrackRaw {
 }
 
 interface PlayerResponse {
-  videoDetails?: { videoId?: string; title?: string; author?: string };
+  videoDetails?: { videoId?: string; title?: string; author?: string; shortDescription?: string };
   captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: CaptionTrackRaw[] } };
 }
 
@@ -118,6 +118,7 @@ function reportTracks() {
     videoId,
     title: pr?.videoDetails?.title ?? '',
     author: pr?.videoDetails?.author ?? '',
+    description: (pr?.videoDetails?.shortDescription ?? '').slice(0, 600),
     tracks,
   });
 }

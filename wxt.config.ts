@@ -38,6 +38,9 @@ export default defineConfig({
       // AI providers with fixed hosts (core/ai/catalog.ts), granted at install so a key works at once.
       host_permissions: [
         ...fixedHostPermissions(),
+        // OpenSubtitles (FR-S7): granted up front so the welcome flow needs no extra prompt.
+        'https://api.opensubtitles.com/*',
+        'https://*.opensubtitles.com/*',
         // E2E builds talk to a local mock provider without the permission prompt.
         ...(e2e ? ['http://localhost/*'] : []),
       ],

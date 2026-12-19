@@ -6,7 +6,7 @@ import { dot, hook, line, quad, type Pose } from './morph';
  * state among others: the moment of "what did he say?".
  */
 
-export type Mood = 'idle' | 'curious' | 'think' | 'aha' | 'happy' | 'oops' | 'sleep';
+export type Mood = 'idle' | 'curious' | 'think' | 'aha' | 'happy' | 'oops' | 'sleep' | 'away';
 
 /** Everything any pose can reach, with room for bobbing. */
 export const VIEWBOX = '12 14 104 84';
@@ -72,6 +72,13 @@ export const POSES: Record<Mood | 'blink' | 'wink', Pose> = {
     rb: line([74, 53], [98, 53], BROW),
     le: quad([32, 78], [40, 85], [48, 78], BROW - 1),
     re: quad([78, 78], [86, 85], [94, 78], BROW - 1),
+  },
+  // Looking away with eyes shut while a key is typed: "I'm not peeking".
+  away: {
+    lb: line([34, 43], [56, 39], BROW),
+    rb: line([80, 39], [102, 43], BROW),
+    le: quad([38, 78], [46, 83], [54, 78], BROW - 1),
+    re: quad([84, 78], [92, 83], [100, 78], BROW - 1),
   },
   blink: {
     lb: line([28, 49], [52, 49], BROW),

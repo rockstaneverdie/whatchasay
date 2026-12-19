@@ -101,7 +101,7 @@ describe('popup', () => {
       'review/stats': { total: 0, due: 0 },
     });
     const { container } = render(Popup);
-    await waitFor(() => expect(container.textContent).toContain('Откройте страницу с видео'));
+    await waitFor(() => expect(container.textContent).toContain('Мне нужна нейросеть'));
     expect(container.textContent).toContain('Подключить нейросеть');
   });
 });

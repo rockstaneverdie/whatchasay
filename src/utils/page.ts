@@ -47,3 +47,11 @@ export function sceneTimeFromUrl(hash = location.hash): number | null {
   const m = new RegExp(`[#&]${SCENE_PARAM}=(\\d+)`).exec(hash);
   return m ? Number(m[1]) : null;
 }
+
+/** The page's own short description (Open Graph or meta), as context for explanations. */
+export function pageDescription(doc: Document = document): string {
+  const pick = (sel: string) => doc.querySelector<HTMLMetaElement>(sel)?.content?.trim() ?? '';
+  return (pick('meta[property="og:description"]') || pick('meta[name="description"]'))
+    .replace(/\s+/g, ' ')
+    .slice(0, 400);
+}

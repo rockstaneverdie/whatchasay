@@ -4,64 +4,85 @@
   import type { ConnectionStatus, TestResult } from '../../core/ai/connection';
   import { formatHotkey } from '../../core/player/hotkeys';
   import { sendBg } from '../../core/messaging/types';
-  import { saveSecrets } from '../../core/storage/secrets';
+  import { loadSecrets, saveSecrets } from '../../core/storage/secrets';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
   import Logo from '../../ui/brand/Logo.svelte';
-  import Mascot from '../../ui/brand/Mascot.svelte';
-  import { checkMood, levelMood } from '../../ui/brand/moods';
-  import Wordmark from '../../ui/brand/Wordmark.svelte';
+  import type { Mood } from '../../ui/brand/mascot-shapes';
+  import { levelMood } from '../../ui/brand/moods';
   import DemoScene from '../../ui/pages/DemoScene.svelte';
   import ProviderHub from '../../ui/pages/ProviderHub.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
+  import Speech from '../../ui/pages/Speech.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
-  const STEPS = ['ai', 'level', 'try'] as const;
+  const STEPS = ['ai', 'level', 'subs', 'try'] as const;
   const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
   const gemini = getProvider('gemini');
+  const OS_SIGNUP = 'https://www.opensubtitles.com/en/users/sign_up';
+  const OS_CONSUMERS = 'https://www.opensubtitles.com/en/consumers';
 
   let settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
   let loaded = $state(false);
   let step = $state(0);
   let status = $state<ConnectionStatus | null>(null);
   let key = $state('');
+  let keyFocused = $state(false);
   let checking = $state(false);
   let check = $state<TestResult | null>(null);
   let showOthers = $state(false);
-
-  const t = (k: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, k, params);
-  // A saved model means a check succeeded; a stored key alone proves nothing.
-  const connected = $derived(!!status?.configured && !!status?.model);
   let hubState = $state<'idle' | 'checking' | 'ok' | 'error'>('idle');
   let demoState = $state<'idle' | 'loading' | 'done' | 'saved' | 'error'>('idle');
+  let osKey = $state('');
+  let osFocused = $state(false);
+  let osState = $state<'idle' | 'checking' | 'ok' | 'bad'>('idle');
 
-  /** What the page's one mascot feels: the key check, the chosen level, the demo answer. */
-  const buddyMood = $derived.by(() => {
+  const t = (k: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, k, params);
+  // A saved model means a check passed; a stored key alone proves nothing.
+  const connected = $derived(!!status?.configured && !!status?.model);
+
+  /** The mascot's line and face: the page's whole guidance, in its voice. */
+  const speech = $derived.by((): { mood: Mood | 'hello'; text: string } => {
     if (step === 0) {
-      const s = checking ? 'checking' : check ? (check.ok ? 'ok' : 'error') : hubState;
-      if (s === 'idle') return connected ? 'happy' : 'hello';
-      return checkMood(s, connected);
+      if (keyFocused && !checking) return { mood: 'away', text: t('w.say.peek') };
+      if (checking || hubState === 'checking') return { mood: 'think', text: t('w.say.checking') };
+      if (check?.ok || hubState === 'ok')
+        return check?.ok && check.degraded
+          ? { mood: 'happy', text: t('w.say.degraded') }
+          : { mood: 'happy', text: t('w.say.ok') };
+      if ((check && !check.ok) || hubState === 'error') return { mood: 'oops', text: t('w.say.error') };
+      return connected ? { mood: 'happy', text: t('w.say.ok') } : { mood: 'hello', text: t('w.say.hello') };
     }
-    if (step === 1) return levelMood(settings.level);
-    if (demoState === 'idle') return connected ? 'curious' : 'oops';
-    return demoState === 'loading'
-      ? 'think'
-      : demoState === 'done'
-        ? 'aha'
-        : demoState === 'saved'
-          ? 'happy'
-          : 'oops';
+    if (step === 1) return { mood: levelMood(settings.level), text: t('w.say.level') };
+    if (step === 2) {
+      if (osFocused && osState !== 'checking') return { mood: 'away', text: t('w.say.peek') };
+      if (osState === 'checking') return { mood: 'think', text: t('w.say.checking') };
+      if (osState === 'ok') return { mood: 'happy', text: t('w.say.subsOk') };
+      if (osState === 'bad') return { mood: 'oops', text: t('w.subs.bad') };
+      return { mood: 'curious', text: t('w.say.subs') };
+    }
+    if (!connected) return { mood: 'oops', text: t('w.say.tryNoAi') };
+    if (demoState === 'loading') return { mood: 'think', text: t('w.say.thinking') };
+    if (demoState === 'done') return { mood: 'aha', text: t('w.say.done') };
+    if (demoState === 'saved') return { mood: 'happy', text: t('w.say.saved') };
+    if (demoState === 'error') return { mood: 'oops', text: t('w.say.error') };
+    return { mood: 'curious', text: t('w.say.try') };
   });
 
   onMount(async () => {
     settings = await loadSettings();
     applyPageTheme(settings.theme, settings.uiLang);
     await refresh();
+    const s = await loadSecrets();
+    if (s.osApiKey) {
+      osKey = s.osApiKey;
+      osState = 'ok';
+    }
     loaded = true;
   });
 
   $effect(() => {
-    document.title = `WhatchaSay? — ${t('wel.step.ai')}`;
+    document.title = `WhatchaSay? — ${t(`w.step.${STEPS[step]}` as PageKey)}`;
   });
 
   async function refresh() {
@@ -71,6 +92,7 @@
   async function checkGemini() {
     const k = key.trim();
     if (!k) return;
+    keyFocused = false;
     checking = true;
     check = null;
     await saveSecrets({ keys: { gemini: k } });
@@ -82,8 +104,16 @@
     await refresh();
   }
 
-  function onPaste() {
-    setTimeout(() => void checkGemini(), 0);
+  async function checkOs() {
+    const k = osKey.trim();
+    if (!k) return;
+    osFocused = false;
+    osState = 'checking';
+    await saveSecrets({ osApiKey: k });
+    const r = await sendBg({ type: 'os/search', params: { query: 'test', languages: 'en' } }).catch(
+      () => null,
+    );
+    osState = r?.ok ? 'ok' : 'bad';
   }
 
   async function set(patch: Parameters<typeof saveSettings>[0]) {
@@ -104,13 +134,12 @@
     return map[r.code] ? t(map[r.code]!) : t('conn.err.other', { msg: r.message || r.code });
   }
 
-  const secs = (ms: number) =>
-    (ms / 1000).toLocaleString(settings.uiLang === 'ru' ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 });
+  const example = $derived(t(`ex.${settings.outLang === 'ru' ? 'ru' : 'en'}.${settings.level}` as PageKey));
 </script>
 
 <div class="page">
   <header>
-    {#if step > 0}<Logo class="logo" label="WhatchaSay?" />{:else}<span></span>{/if}
+    <Logo class="logo" label="WhatchaSay?" />
     <div class="lang" role="group" aria-label="Language">
       <button type="button" class:on={settings.uiLang === 'ru'} onclick={() => set({ uiLang: 'ru' })}
         >RU</button
@@ -122,27 +151,22 @@
   </header>
 
   <div class="stage">
-    <!-- The one mascot of this page: it reacts to every step instead of a mascot per card. -->
     <aside class="buddy">
-      <div class="buddy-circle" class:small={step > 0}>
-        <Mascot mood={buddyMood} size={step === 0 ? 190 : 150} follow react sparks label="WhatchaSay?" />
-      </div>
+      <Speech mood={speech.mood} text={speech.text} size={170} />
     </aside>
-    <div class="content">
-      {#if step === 0}
-        <section class="hero">
-          <p class="brandline"><Wordmark /></p>
-          <h1>{t('wel.title')}</h1>
-          <p class="lead">{t('wel.lead')}</p>
-        </section>
-      {/if}
 
-      <ol class="progress" aria-label="steps">
+    <main class="content">
+      <ol class="steps" aria-label="steps">
         {#each STEPS as s, i (s)}
-          <li class:on={i === step} class:past={i < step}>
-            <button type="button" onclick={() => (step = i)} aria-current={i === step ? 'step' : undefined}>
-              <span class="num">{i < step ? '✓' : i + 1}</span>
-              {t(`wel.step.${s}`)}
+          <li>
+            <button
+              type="button"
+              class:on={i === step}
+              class:past={i < step}
+              aria-current={i === step ? 'step' : undefined}
+              onclick={() => (step = i)}
+            >
+              <span class="num">{i < step ? '✓' : i + 1}</span>{t(`w.step.${s}` as PageKey)}
             </button>
           </li>
         {/each}
@@ -150,74 +174,60 @@
 
       {#if loaded}
         {#if step === 0}
-          <section class="panel">
-            {#if connected && status}
+          <section class="sheet">
+            <h1><span class="marker">{t('w.ai.title')}</span></h1>
+            {#if connected && status && !check}
               {@const def = getProvider(status.active)}
-              <div class="connected">
+              <p class="done-row">
                 <ProviderTile {def} size={40} />
-                <div>
-                  <strong>{def.name}</strong>
-                  <span class="tag">✓ {t('hub.ok')}</span>
-                  <p class="muted">{status.model}</p>
-                </div>
-              </div>
+                <strong>{def.name}</strong>
+                <span class="tag">✓ {t('w.ai.connected')}</span>
+              </p>
             {:else}
-              <div class="gemini">
-                <div class="ghead">
-                  <ProviderTile def={gemini} size={44} />
-                  <div>
-                    <h2>{t('wel.gemini.title')}</h2>
-                    <p class="muted">{gemini.blurb[settings.uiLang]}</p>
-                  </div>
-                </div>
-                <ol class="how">
-                  <li>
-                    <span>{t('wel.gemini.1')}</span>
-                    <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
-                      >{t('wel.gemini.open')} ↗</a
+              <ol class="todo">
+                <li>
+                  <span>{t('w.ai.1')}</span>
+                  <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
+                    >{t('w.ai.1.btn')} ↗</a
+                  >
+                </li>
+                <li><span>{t('w.ai.2')}</span></li>
+                <li>
+                  <span>{t('w.ai.3')}</span>
+                  <div class="keyrow">
+                    <input
+                      type="password"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="AIza… / AQ.…"
+                      aria-label="Gemini API key"
+                      bind:value={key}
+                      onfocus={() => (keyFocused = true)}
+                      onblur={() => (keyFocused = false)}
+                      onpaste={() => setTimeout(() => void checkGemini(), 0)}
+                      onkeydown={(e) => e.key === 'Enter' && checkGemini()}
+                    />
+                    <button
+                      type="button"
+                      class="primary"
+                      disabled={!key.trim() || checking}
+                      onclick={checkGemini}>{checking ? t('hub.checking') : t('hub.check')}</button
                     >
-                  </li>
-                  <li><span>{t('wel.gemini.2')}</span></li>
-                  <li>
-                    <span>{t('wel.gemini.3')}</span>
-                    <div class="keyrow">
-                      <input
-                        type="password"
-                        autocomplete="off"
-                        spellcheck="false"
-                        placeholder="AIza…"
-                        aria-label="Gemini API key"
-                        bind:value={key}
-                        onpaste={onPaste}
-                        onkeydown={(e) => e.key === 'Enter' && checkGemini()}
-                      />
-                      <button
-                        type="button"
-                        class="primary"
-                        disabled={!key.trim() || checking}
-                        onclick={checkGemini}>{checking ? t('hub.checking') : t('hub.check')}</button
-                      >
-                    </div>
-                    <p class="result" role="status" aria-live="polite">
-                      {#if check?.ok}
-                        <span class="tag">✓ {t('hub.ok')}</span>
-                        {check.degraded
-                          ? t('hub.degraded')
-                          : t('hub.okDetail', { model: check.model, s: secs(check.latencyMs) })}
-                        {#if check.busy?.length && !check.degraded}<span class="muted"
-                            >{t('hub.busy', { model: check.busy[0]! })}</span
-                          >{/if}
-                      {:else if check && !check.ok}
-                        <span class="err">{geminiError(check)}</span>
-                      {/if}
-                    </p>
-                  </li>
-                </ol>
-              </div>
+                  </div>
+                  <p class="result" role="status" aria-live="polite">
+                    {#if check?.ok}
+                      <span class="tag">✓ {t('w.ai.connected')}</span>
+                      <span class="muted">{check.degraded ? t('hub.degraded') : check.model}</span>
+                    {:else if check && !check.ok}
+                      <span class="err">{geminiError(check)}</span>
+                    {/if}
+                  </p>
+                </li>
+              </ol>
             {/if}
 
             <details bind:open={showOthers}>
-              <summary>{t('wel.other')}</summary>
+              <summary>{t('w.ai.other')}</summary>
               {#if showOthers}
                 <div class="others">
                   <ProviderHub
@@ -232,14 +242,9 @@
             </details>
           </section>
         {:else if step === 1}
-          <section class="panel">
-            <div class="lhead">
-              <div>
-                <h2>{t('wel.level.title')}</h2>
-                <p class="muted">{t('wel.level.lead')}</p>
-              </div>
-            </div>
-            <div class="levels" role="radiogroup" aria-label={t('opt.level')}>
+          <section class="sheet">
+            <h1><span class="marker">{t('w.level.title')}</span></h1>
+            <div class="levels" role="radiogroup" aria-label={t('w.level.title')}>
               {#each LEVELS as l (l)}
                 <button
                   type="button"
@@ -250,54 +255,97 @@
                   onclick={() => set({ level: l })}
                 >
                   <strong>{l}</strong>
-                  <span>{t(`wel.level.${l}`)}</span>
+                  <span>{t(`lvl.${l}` as PageKey)}</span>
                 </button>
               {/each}
             </div>
-            <h3>{t('wel.lang')}</h3>
-            <div class="seg" role="radiogroup" aria-label={t('wel.lang')}>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={settings.outLang === 'ru'}
-                class:on={settings.outLang === 'ru'}
-                onclick={() => set({ outLang: 'ru' })}>{t('opt.outLang.ru')}</button
-              >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={settings.outLang === 'en-simple'}
-                class:on={settings.outLang === 'en-simple'}
-                onclick={() => set({ outLang: 'en-simple' })}>{t('opt.outLang.en')}</button
-              >
-            </div>
-          </section>
-        {:else}
-          <section class="panel">
-            <h2>{t('wel.try.title')}</h2>
-            {#if !connected}<p class="err">{t('wel.try.noAi')}</p>{/if}
-            <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
-            <div class="done">
-              <div>
-                <h3>{t('wel.done.title')}</h3>
-                <p class="muted">{t('wel.done.lead')}</p>
-                <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
-                  >{t('wel.open.youtube')} ↗</a
+            <div class="lang-row">
+              <span>{t('w.level.lang')}</span>
+              <div class="seg" role="radiogroup" aria-label={t('w.level.lang')}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.outLang === 'ru'}
+                  class:on={settings.outLang === 'ru'}
+                  onclick={() => set({ outLang: 'ru' })}>{t('opt.outLang.ru')}</button
+                >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.outLang === 'en-simple'}
+                  class:on={settings.outLang === 'en-simple'}
+                  onclick={() => set({ outLang: 'en-simple' })}>{t('opt.outLang.en')}</button
                 >
               </div>
-              <dl class="keys" aria-label={t('wel.keys')}>
-                <dt>{t('wel.key.click').split(':')[0]}</dt>
-                <dd>{t('wel.key.click')}</dd>
+            </div>
+            <figure class="example">
+              <figcaption>{t('w.level.example', { level: settings.level })}</figcaption>
+              {#key example}<p>{example}</p>{/key}
+            </figure>
+          </section>
+        {:else if step === 2}
+          <section class="sheet">
+            <h1><span class="marker">{t('w.subs.title')}</span> <small>{t('w.subs.optional')}</small></h1>
+            <ol class="todo">
+              <li>
+                <span>{t('w.subs.1')}</span>
+                <a class="btn" href={OS_SIGNUP} target="_blank" rel="noopener noreferrer"
+                  >{t('w.subs.1.btn')} ↗</a
+                >
+              </li>
+              <li>
+                <span>{t('w.subs.2')}</span>
+                <a class="btn" href={OS_CONSUMERS} target="_blank" rel="noopener noreferrer"
+                  >{t('w.subs.2.btn')} ↗</a
+                >
+              </li>
+              <li>
+                <span>{t('w.subs.3')}</span>
+                <div class="keyrow">
+                  <input
+                    type="password"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="OpenSubtitles API key"
+                    bind:value={osKey}
+                    onfocus={() => (osFocused = true)}
+                    onblur={() => (osFocused = false)}
+                    onpaste={() => setTimeout(() => void checkOs(), 0)}
+                    onkeydown={(e) => e.key === 'Enter' && checkOs()}
+                  />
+                  <button
+                    type="button"
+                    class="primary"
+                    disabled={!osKey.trim() || osState === 'checking'}
+                    onclick={checkOs}>{t('w.subs.check')}</button
+                  >
+                </div>
+                <p class="result" role="status" aria-live="polite">
+                  {#if osState === 'ok'}<span class="tag">✓ {t('w.subs.ok')}</span>{/if}
+                  {#if osState === 'bad'}<span class="err">{t('w.subs.bad')}</span>{/if}
+                </p>
+              </li>
+            </ol>
+          </section>
+        {:else}
+          <section class="sheet">
+            <h1><span class="marker">{t('w.try.title')}</span></h1>
+            <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
+            <div class="finish">
+              <div>
+                <h2>{t('w.done.title')}</h2>
+                <p class="muted">{t('w.done.text')}</p>
+                <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
+                  >{t('w.done.youtube')} ↗</a
+                >
+              </div>
+              <dl class="keys" aria-label={t('w.keys')}>
                 <dt><kbd>Space</kbd></dt>
-                <dd>{t('wel.key.space')}</dd>
-                <dt><kbd>{formatHotkey(settings.hotkeys.explain)}</kbd></dt>
-                <dd>{t('wel.key.e')}</dd>
+                <dd>{t('w.key.space')}</dd>
                 <dt><kbd>{formatHotkey(settings.hotkeys.save)}</kbd></dt>
-                <dd>{t('wel.key.s')}</dd>
-                <dt><kbd>{formatHotkey(settings.hotkeys.repeat)}</kbd></dt>
-                <dd>{t('wel.key.r')}</dd>
-                <dt><kbd>{formatHotkey(settings.hotkeys.togglePanel)}</kbd></dt>
-                <dd>{t('wel.key.panel')}</dd>
+                <dd>{t('w.key.s')}</dd>
+                <dt><kbd>{formatHotkey(settings.hotkeys.explain)}</kbd></dt>
+                <dd>{t('w.key.e')}</dd>
               </dl>
             </div>
           </section>
@@ -305,33 +353,31 @@
 
         <nav class="nav">
           {#if step > 0}
-            <button type="button" class="ghost" onclick={() => step--}>← {t('wel.back')}</button>
+            <button type="button" class="ghost" onclick={() => step--}>← {t('w.back')}</button>
           {:else}
             <span></span>
           {/if}
           {#if step < STEPS.length - 1}
             <span class="right">
-              {#if step === 0 && !connected}
-                <button type="button" class="ghost" onclick={() => step++}>{t('wel.later')}</button>
+              {#if (step === 0 && !connected) || (step === 2 && osState !== 'ok')}
+                <button type="button" class="ghost" onclick={() => step++}
+                  >{step === 2 ? t('w.subs.skip') : t('w.later')}</button
+                >
               {/if}
-              <button
-                type="button"
-                class={step === 0 && !connected ? 'primary' : 'mark'}
-                onclick={() => step++}>{t('wel.next')} →</button
-              >
+              <button type="button" class="mark" onclick={() => step++}>{t('w.next')} →</button>
             </span>
           {/if}
         </nav>
       {/if}
-    </div>
+    </main>
   </div>
 </div>
 
 <style>
   .page {
-    max-width: 1180px;
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 28px 24px 80px;
+    padding: 24px 28px 80px;
   }
 
   header {
@@ -355,6 +401,7 @@
     min-height: 32px;
     padding: 2px 10px;
     font-size: 13px;
+    box-shadow: none;
   }
 
   .lang .on,
@@ -366,177 +413,142 @@
 
   .stage {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 48px;
     align-items: start;
-    margin-top: 24px;
+    margin-top: 28px;
   }
 
   .buddy {
     position: sticky;
-    top: 24px;
+    top: 28px;
+    padding-top: 8px;
   }
 
-  .buddy-circle {
-    display: grid;
-    place-items: center;
-    width: 240px;
-    height: 240px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--text);
-    transition:
-      width 0.4s var(--spring),
-      height 0.4s var(--spring);
-  }
-
-  .buddy-circle.small {
-    width: 200px;
-    height: 200px;
-  }
-
-  .hero {
-    margin: 4px 0 28px;
-  }
-
-  .brandline {
-    margin: 0 0 14px;
-    font-size: clamp(38px, 5.4vw, 60px);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: clamp(22px, 2.8vw, 30px);
-    line-height: 1.15;
-    max-width: 26ch;
-  }
-
-  .lhead {
+  .steps {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-  }
-
-  @media (max-width: 720px) {
-    .stage {
-      grid-template-columns: 1fr;
-    }
-
-    .buddy {
-      position: static;
-    }
-
-    .buddy-circle,
-    .buddy-circle.small {
-      width: 160px;
-      height: 160px;
-    }
-  }
-
-  .lead {
-    margin: 16px 0 0;
-    max-width: 62ch;
-    font-size: 17px;
-    color: var(--muted);
-  }
-
-  .progress {
-    display: flex;
-    gap: 8px;
-    margin: 0 0 16px;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 18px;
     padding: 0;
     list-style: none;
   }
 
-  .progress button {
-    box-shadow: none;
+  .steps button {
     min-height: 36px;
-    padding: 4px 12px 4px 6px;
-    border-color: transparent;
+    padding: 4px 12px 4px 5px;
+    border: 0;
     background: transparent;
+    box-shadow: none;
     color: var(--muted);
+    font-weight: 750;
   }
 
-  .progress .on button {
+  .steps button.on {
     color: var(--text);
-    background: var(--surface);
-    border-color: var(--line);
   }
 
   .num {
     display: inline-grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
+    margin-right: 6px;
+    border: 2px solid currentColor;
     border-radius: 50%;
-    border: 1.5px solid currentColor;
     font-size: 12px;
   }
 
   .on .num {
-    background: var(--mark);
-    color: var(--on-mark);
-    border-color: var(--text);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .past .num {
+    border-color: var(--text);
     background: var(--text);
     color: var(--bg);
   }
 
-  .panel {
+  /* A sheet of paper with a hard offset shadow: the comic panel the mascot talks about. */
+  .sheet {
     display: grid;
-    gap: 16px;
-    padding: 28px;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-l);
+    gap: 18px;
+    padding: 28px 30px;
+    border: 2.5px solid var(--text);
+    border-radius: 24px;
     background: var(--surface);
+    box-shadow: 6px 6px 0 var(--text);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(26px, 3.2vw, 36px);
+    line-height: 1.1;
+  }
+
+  h1 small {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--muted);
   }
 
   h2 {
     margin: 0;
-    font-size: 22px;
+    font-size: 20px;
   }
 
-  h3 {
-    margin: 8px 0 0;
-    font-size: 16px;
+  /* A raspberry marker stroke under the step's key words. */
+  .marker {
+    background: linear-gradient(
+      transparent 62%,
+      var(--accent-soft) 62%,
+      var(--accent-soft) 92%,
+      transparent 92%
+    );
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   p {
     margin: 0;
   }
 
-  .ghead,
-  .connected {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-  }
-
-  .connected strong {
-    margin-right: 8px;
-  }
-
-  .how {
+  .todo {
     display: grid;
     gap: 18px;
-    margin: 20px 0 0;
-    padding: 0 0 0 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: todo;
   }
 
-  .how li {
+  .todo li {
+    position: relative;
     display: grid;
     gap: 10px;
-    padding-left: 6px;
+    padding-left: 46px;
+    counter-increment: todo;
+    font-size: 16px;
+    font-weight: 650;
   }
 
-  .how li::marker {
-    font-weight: 800;
+  .todo li::before {
+    content: counter(todo);
+    position: absolute;
+    left: 0;
+    top: -3px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 2.5px solid var(--text);
+    border-radius: 50%;
+    font-weight: 900;
   }
 
-  .how .btn {
+  .todo .btn {
     justify-self: start;
   }
 
@@ -548,36 +560,43 @@
 
   .keyrow input {
     flex: 1;
-    min-width: 260px;
+    min-width: 240px;
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
 
   .result {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     min-height: 24px;
-    color: var(--muted);
     font-size: 14px;
   }
 
   .tag {
-    padding: 1px 8px;
-    border-radius: 6px;
-    background: var(--mark);
-    color: var(--on-mark);
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 800;
+  }
+
+  .done-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
   details {
-    border-top: 1.5px solid var(--line);
+    border-top: 2px dashed var(--line);
     padding-top: 14px;
   }
 
   summary {
     cursor: pointer;
-    font-weight: 600;
+    font-weight: 750;
+    color: var(--muted);
   }
 
   .others {
@@ -586,25 +605,24 @@
 
   .levels {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 10px;
   }
 
   .level {
     display: grid;
     justify-items: start;
+    justify-content: start;
+    align-content: start;
     gap: 4px;
-    min-height: 88px;
+    min-height: 84px;
     padding: 14px;
     text-align: left;
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .level strong {
-    font-size: 18px;
-    padding: 0 6px;
-    margin-left: -6px;
-    border-radius: 4px;
+    font-size: 20px;
   }
 
   .level span {
@@ -614,12 +632,21 @@
 
   .level.on {
     border-color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--text);
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 3px 0 var(--text);
   }
 
-  .level.on strong {
-    background: var(--mark);
-    color: var(--on-mark);
+  .level.on span {
+    color: var(--on-accent);
+  }
+
+  .lang-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-weight: 750;
   }
 
   .seg {
@@ -627,20 +654,46 @@
     gap: 6px;
   }
 
-  .done {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-    margin-top: 8px;
+  .example {
+    margin: 0;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: var(--sunken);
   }
 
-  .done > div {
+  .example figcaption {
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 750;
+    color: var(--muted);
+  }
+
+  .example p {
+    font-size: 16px;
+    font-weight: 650;
+    animation: fade 0.3s ease;
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  .finish {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .finish > div {
     display: grid;
     gap: 10px;
-    align-content: start;
   }
 
-  .done .btn {
+  .finish .btn {
     justify-self: start;
   }
 
@@ -652,14 +705,6 @@
     font-size: 14px;
   }
 
-  .keys dt:first-child {
-    display: none;
-  }
-
-  .keys dd:first-of-type {
-    grid-column: 1 / -1;
-  }
-
   dd {
     margin: 0;
     color: var(--muted);
@@ -668,7 +713,7 @@
   .nav {
     display: flex;
     justify-content: space-between;
-    margin-top: 20px;
+    margin-top: 22px;
   }
 
   .right {
@@ -676,8 +721,17 @@
     gap: 8px;
   }
 
-  @media (max-width: 680px) {
-    .done {
+  @media (max-width: 860px) {
+    .stage {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .buddy {
+      position: static;
+    }
+
+    .finish {
       grid-template-columns: 1fr;
     }
   }

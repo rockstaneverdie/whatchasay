@@ -61,6 +61,10 @@ async function startDriver() {
     .windowSize({ width: 1400, height: 1000 })
     .setPreference('media.autoplay.default', 0)
     .setPreference('media.autoplay.blocking_policy', 0)
+    // The picture-in-picture toggle sits on the video; a pointer move over it can open an
+    // always-on-top window that steals focus and breaks fullscreen.
+    .setPreference('media.videocontrols.picture-in-picture.enabled', false)
+    .setPreference('media.videocontrols.picture-in-picture.video-toggle.enabled', false)
     // A known moz-extension:// origin for the options page.
     .setPreference('extensions.webextensions.uuids', JSON.stringify({ [ADDON_ID]: ADDON_UUID }))
     // Grant optional host permissions without the doorhanger (only in this test profile).

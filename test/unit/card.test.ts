@@ -66,13 +66,13 @@ describe('Card', () => {
 
   it('offers settings for key problems and retry for others', async () => {
     const { container, a, ui } = setup({ status: 'error', error: { code: 'no-key', message: 'x' } });
-    expect(container.textContent).toContain('Не задан API-ключ.');
+    expect(container.textContent).toContain('Я ещё не подключён к нейросети.');
     await fireEvent.click(container.querySelector('.btn.primary')!);
     expect(a.openSettings).toHaveBeenCalled();
 
     ui.card!.error = { code: 'network', message: 'x' };
     flushSync();
-    expect(container.textContent).toContain('Нет связи');
+    expect(container.textContent).toContain('Нет интернета');
     await fireEvent.click(container.querySelector('.btn.primary')!);
     expect(a.retryCard).toHaveBeenCalled();
   });
@@ -100,9 +100,9 @@ describe('Card', () => {
     await fireEvent.click(container.querySelector('[aria-label="Сохранить"]')!);
     expect(a.saveCard).toHaveBeenCalled();
     // Rating sits behind "more actions".
-    expect(container.querySelector('[aria-label="Неудачно"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Непонятно"]')).toBeNull();
     await fireEvent.click(container.querySelector('[aria-label="Ещё действия"]')!);
-    await fireEvent.click(container.querySelector('[aria-label="Неудачно"]')!);
+    await fireEvent.click(container.querySelector('[aria-label="Непонятно"]')!);
     expect(a.rateCard).toHaveBeenCalledWith('down');
     await fireEvent.click(container.querySelector('[aria-label="Закрыть"]')!);
     expect(a.closeCard).toHaveBeenCalledWith(false);

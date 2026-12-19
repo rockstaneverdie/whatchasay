@@ -223,6 +223,7 @@
   bind:this={svg}
   class="mascot {cls}"
   class:entered
+  class:turned={target === 'away'}
   viewBox={VIEWBOX}
   width={size || undefined}
   height={size ? Math.round((size * 84) / 104) : undefined}
@@ -281,6 +282,15 @@
   .face {
     transform-box: fill-box;
     transform-origin: 50% 100%;
+  }
+
+  /* Turning away: the face rotates on its vertical axis, as if the head turned. */
+  .turned .face {
+    transform: translateX(-16%) rotate(-12deg);
+  }
+
+  .face {
+    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .bounce {

@@ -15,7 +15,16 @@ export interface YtTrackInfo {
 }
 
 export type YtFromPage =
-  | { [YT_TAG]: true; kind: 'tracks'; videoId: string; title: string; author: string; tracks: YtTrackInfo[] }
+  | {
+      [YT_TAG]: true;
+      kind: 'tracks';
+      videoId: string;
+      title: string;
+      author: string;
+      /** The start of the video description: context for explanations. */
+      description?: string;
+      tracks: YtTrackInfo[];
+    }
   | { [YT_TAG]: true; kind: 'timedtext'; url: string; body: string };
 
 export type YtToPage =

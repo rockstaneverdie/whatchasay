@@ -325,3 +325,36 @@ The owner rejected the first 2.0 look. What changed and why:
 - **Test bench.** `pnpm try` opens Chrome for Testing (a normal browser, not WebDriver) with a fresh
   profile and the production build, serves `test/fixtures/try.html` with test videos and runs the mock
   AI, so a first-time user's path can be tried by hand.
+
+## D-026 — "I just want to watch with subtitles": simpler menu, mascot dialogue, film context
+
+2026-12-19. Owner feedback: the video menu was inconvenient, the key did not connect, the levels were
+unexplained, OpenSubtitles was missing from setup, the copy was jargon and the design was generic.
+
+- **Gemini connection.** `AQ.` keys are recognised. "Connected" now means a check passed and a model
+  was saved, not that a key is stored. Each model is pinged for at most 12 s; on overload (503, 429,
+  timeout) the next of up to four candidate models is tried, and those become the explanation's
+  backup models. If every model is busy, the key is still saved and the user is told it works but
+  Google is busy.
+- **Video menu.** Three blocks: what is playing, the subtitles (on/off and "other subtitles"), and
+  "text out of sync?" with Earlier/Later and "Match by sound". A page's own English track is turned
+  on automatically.
+- **Match by sound.** On a button, with a one-time consent: 20 s of the video's audio go to Gemini
+  for transcription and the offset is the median of matched lines. Without a Gemini key the button
+  says so.
+- **Level guidance.** The prompt (v3) gives each CEFR level its own style rule (`LEVEL_STYLE` in
+  `src/core/ai/prompt.ts`). Setup and Settings show a fixed example, "Break a leg!" at the chosen
+  level and language, so the choice is concrete.
+- **Film context.** The model is told to use what it knows about the show. A YouTube video sends
+  its channel and the start of its description as the synopsis. Other sites send their
+  `og:description`.
+- **OpenSubtitles** is setup step 3, optional: sign up, create a consumer, paste the key, check.
+  Its hosts are granted at install so the step needs no extra permission prompt.
+- **Mascot dialogue.** The mascot explains each step in one line inside a comic speech bubble
+  (`Speech.svelte`) instead of paragraphs; when a key field has focus it turns away with its eyes
+  shut ("I'm not peeking"). Sheets get a hard offset shadow, headings a raspberry marker stroke, and
+  the explanation card is a bubble whose tail points at the phrase (floating-ui `arrow`).
+- **Fewer settings.** Options has four tabs: AI, Review, Phrases, Settings. Shortcuts and data are
+  folded under "More". Old links such as `#look` still land on their section.
+- **Plain copy.** Overlay messages and errors are rewritten for people who do not know what a
+  provider or a model is ("The AI asks to wait", "I'm not connected to an AI yet").

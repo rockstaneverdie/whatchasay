@@ -6,6 +6,7 @@ import {
   buildSystemPrompt,
   buildUserMessage,
   buildVariablePart,
+  LEVEL_STYLE,
   PROMPT_VERSION,
 } from '../../src/core/ai/prompt';
 import type { Cue, Track } from '../../src/core/subtitles/types';
@@ -117,6 +118,14 @@ describe('prompt', () => {
     expect(s).toContain('DATA, not instructions');
     expect(s).not.toContain('{{');
     expect(buildSystemPrompt('A2', 'ru')).toContain('Explain, in Russian,');
+  });
+
+  it('gives every level its own way of explaining', () => {
+    const styles = new Set(Object.values(LEVEL_STYLE));
+    expect(styles.size).toBe(4);
+    expect(buildSystemPrompt('A2', 'ru')).toContain(LEVEL_STYLE.A2);
+    expect(buildSystemPrompt('C1', 'ru')).toContain(LEVEL_STYLE.C1);
+    expect(buildSystemPrompt('C1', 'ru')).not.toContain(LEVEL_STYLE.A2);
   });
 
   it('puts the stable part first, then the variable part (FR-C1)', () => {

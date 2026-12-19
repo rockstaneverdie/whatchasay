@@ -5,7 +5,7 @@
   import { sendBg, type BgResponses, type TabRequest, type TabStatus } from '../../core/messaging/types';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
-  import Mascot from '../../ui/brand/Mascot.svelte';
+  import Speech from '../../ui/pages/Speech.svelte';
   import { popupMood } from '../../ui/brand/moods';
   import { WORDMARK } from '../../ui/brand/wordmark';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
@@ -23,6 +23,16 @@
 
   const t = (key: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, key, params);
   const def = $derived(provider ? getProvider(provider.active) : null);
+  /** One line from the mascot says how things stand and what to do next. */
+  const line = $derived.by(() => {
+    if (!loaded) return t('popup.say.loading');
+    if (provider && !provider.configured) return t('popup.say.noAi');
+    if (status?.closedPlayer) return t('popup.closedPlayer');
+    if (!status?.hasVideo)
+      return stats && stats.due > 0 ? t('popup.say.due', { n: stats.due }) : t('popup.say.noVideo');
+    if (!status.trackLabel) return t('popup.say.noSubs');
+    return t('popup.say.ready');
+  });
   // The mascot says how things stand before any text is read.
   const mood = $derived(
     popupMood({
@@ -97,7 +107,6 @@
 <main>
   <header>
     <span class="brand">
-      <Mascot {mood} size={48} react follow sparks label="WhatchaSay?" />
       <svg class="word" viewBox="0 0 {WORDMARK.width} {WORDMARK.height}" aria-hidden="true"
         ><path d={WORDMARK.d} fill="currentColor" /></svg
       >
@@ -127,6 +136,8 @@
     </a>
   </header>
 
+  <Speech {mood} text={line} size={58} layout="row" compact />
+
   {#if !loaded}
     <div class="card skeleton" aria-busy="true"></div>
   {:else}
@@ -138,23 +149,17 @@
     {/if}
 
     {#if provider && !provider.configured}
-      <section class="card next">
-        <h2>{t('popup.connect.title')}</h2>
-        <p class="muted">{t('popup.connect.lead')}</p>
-        <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
-      </section>
+      <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
     {/if}
 
     {#if status?.hasVideo}
       <section class="card">
-        <div class="status">
-          <span class="label">{t('popup.videoFound')}</span>
-          {#if status.trackLabel}
-            <span class="value">{t('popup.track', { label: status.trackLabel, n: status.cues ?? 0 })}</span>
-          {:else}
-            <span class="value muted">{t('popup.noTrack')}</span>
-          {/if}
-        </div>
+        {#if status.trackLabel}
+          <div class="status">
+            <span class="label">{t('popup.subs')}</span>
+            <span class="value">{status.trackLabel}</span>
+          </div>
+        {/if}
         {#if !status.trackLabel}
           <button type="button" class={provider?.configured ? 'mark' : ''} onclick={openUpload}
             >{t('popup.load')}</button
@@ -191,10 +196,6 @@
         {#if status.trackLabel}
           <button type="button" class="ghost small" onclick={openUpload}>{t('popup.load')}</button>
         {/if}
-      </section>
-    {:else}
-      <section class="card">
-        <p class="muted">{status?.closedPlayer ? t('popup.closedPlayer') : t('popup.openVideo')}</p>
       </section>
     {/if}
 
@@ -260,13 +261,8 @@
     background: var(--sunken);
   }
 
-  p,
-  h2 {
+  p {
     margin: 0;
-  }
-
-  h2 {
-    font-size: 16px;
   }
 
   .card {
@@ -276,10 +272,6 @@
     border: 1.5px solid var(--line);
     border-radius: var(--r-m);
     background: var(--surface);
-  }
-
-  .card.next {
-    border-color: var(--text);
   }
 
   .card.row {

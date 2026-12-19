@@ -67,7 +67,7 @@
           <label class="level" class:on={settings.level === l}>
             <input type="radio" bind:group={settings.level} value={l} onchange={save} />
             <strong>{l}</strong>
-            <span>{t(`wel.level.${l}`)}</span>
+            <span>{t(`lvl.${l}`)}</span>
           </label>
         {/each}
       </div>
@@ -78,6 +78,10 @@
           <option value="en-simple">{t('opt.outLang.en')}</option>
         </select>
       </label>
+      <figure class="example">
+        <figcaption>{t('w.level.example', { level: settings.level })}</figcaption>
+        <p>{t(`ex.${settings.outLang === 'ru' ? 'ru' : 'en'}.${settings.level}`)}</p>
+      </figure>
       <label class="check">
         <input type="checkbox" bind:checked={settings.onlyPast} onchange={save} />
         {t('opt.onlyPast')}
@@ -222,6 +226,25 @@
 </div>
 
 <style>
+  .example {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--sunken);
+  }
+
+  .example figcaption {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 750;
+    color: var(--muted);
+  }
+
+  .example p {
+    margin: 0;
+    font-weight: 650;
+  }
+
   .form {
     position: relative;
   }

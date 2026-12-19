@@ -240,7 +240,7 @@ export const m4bScenarios = {
     await driver.executeScript('return document.exitFullscreen()');
     const hint = await waitFor(
       ctx,
-      (q) => q.toast && q.toast.includes('самого видео'),
+      (q) => q.toast && q.toast.includes('обычном полноэкранном'),
       'hint after video fullscreen',
       4000,
     );

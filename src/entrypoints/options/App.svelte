@@ -17,10 +17,17 @@
   import SettingsForm from './SettingsForm.svelte';
   import Sources from './Sources.svelte';
 
-  const TABS = ['ai', 'review', 'phrases', 'learning', 'look', 'keys', 'sources', 'data'] as const;
+  const TABS = ['ai', 'review', 'phrases', 'settings'] as const;
+  /** Sections of the one Settings page; old links (#look, #sources…) land on them. */
+  const SECTIONS = ['learning', 'look', 'sources', 'keys', 'data'] as const;
   type Tab = (typeof TABS)[number];
   /** Old links (#settings) land on the AI tab. */
-  const parse = (h: string): Tab => ((TABS as readonly string[]).includes(h) ? (h as Tab) : 'ai');
+  const parse = (h: string): Tab =>
+    (TABS as readonly string[]).includes(h)
+      ? (h as Tab)
+      : (SECTIONS as readonly string[]).includes(h)
+        ? 'settings'
+        : 'ai';
 
   let settings = $state<Settings | null>(null);
   let tab = $state<Tab>(parse(location.hash.slice(1)));
@@ -39,7 +46,14 @@
       settings.uiLang = s.uiLang;
       applyPageTheme(s.theme, s.uiLang);
     });
-    const onHash = () => (tab = parse(location.hash.slice(1)));
+    const onHash = () => {
+      const h = location.hash.slice(1);
+      tab = parse(h);
+      // A section link scrolls to its part of the Settings page.
+      if ((SECTIONS as readonly string[]).includes(h))
+        setTimeout(() => document.getElementById(h)?.scrollIntoView(), 50);
+    };
+    onHash();
     addEventListener('hashchange', onHash);
     return () => {
       off();
@@ -72,10 +86,18 @@
           <h2>{t('opt.privacy')}</h2>
           <p>{t('opt.privacy.text')}</p>
         </section>
-      {:else if tab === 'learning' || tab === 'look' || tab === 'keys'}
-        <SettingsForm bind:settings section={tab} {t} />
-      {:else if tab === 'sources'}
-        <Sources bind:settings {t} />
+      {:else if tab === 'settings'}
+        <h1>{t('opt.tab.settings')}</h1>
+        <div class="sections">
+          <div id="learning"><SettingsForm bind:settings section="learning" {t} /></div>
+          <div id="look"><SettingsForm bind:settings section="look" {t} /></div>
+          <div id="sources"><Sources bind:settings {t} /></div>
+          <details id="keys" class="more">
+            <summary>{t('opt.more')}</summary>
+            <SettingsForm bind:settings section="keys" {t} />
+            <div id="data"><Data bind:settings {t} /></div>
+          </details>
+        </div>
       {:else if tab === 'review'}
         <Review {t} typeLabel={(type) => translate(settings?.uiLang ?? 'ru', `type.${type}` as MessageKey)} />
       {:else if tab === 'phrases'}
@@ -83,8 +105,6 @@
           {t}
           typeLabel={(type) => translate(settings?.uiLang ?? 'ru', `type.${type}` as MessageKey)}
         />
-      {:else}
-        <Data bind:settings {t} />
       {/if}
     {/if}
   </main>
@@ -152,6 +172,18 @@
     margin: 0 0 24px;
     color: var(--muted);
     max-width: 60ch;
+  }
+
+  .sections {
+    display: grid;
+    gap: 18px;
+  }
+
+  .more summary {
+    cursor: pointer;
+    padding: 12px 4px;
+    font-weight: 800;
+    color: var(--muted);
   }
 
   .privacy {

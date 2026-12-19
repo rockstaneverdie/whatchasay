@@ -15,6 +15,7 @@ interface VideoMeta {
   videoId: string;
   title: string;
   author: string;
+  description: string;
   tracks: YtTrackInfo[];
 }
 
@@ -54,7 +55,13 @@ export class YouTubeAdapter {
     if (e.source !== window || !isFromPage(e.data)) return;
     const d = e.data;
     if (d.kind === 'tracks') {
-      this.meta = { videoId: d.videoId, title: d.title, author: d.author, tracks: d.tracks };
+      this.meta = {
+        videoId: d.videoId,
+        title: d.title,
+        author: d.author,
+        description: typeof d.description === 'string' ? d.description : '',
+        tracks: d.tracks,
+      };
       safe(() => this.tick());
       return;
     }
@@ -109,7 +116,15 @@ export class YouTubeAdapter {
     const label = pick.kind === 'asr' ? `YouTube · ${pick.name}` : `YouTube · ${pick.name || pick.lang}`;
     const track = await buildTrack(raw, { label, source: 'youtube', lang: pick.lang });
     if (this.meta?.videoId !== meta.videoId) return;
-    await this.app.loadTrack(track, { title: meta.title || undefined });
+    // A YouTube video has no season or episode; its channel and description are the context.
+    const synopsis = [
+      meta.author && `YouTube video by ${meta.author}.`,
+      meta.description.replace(/\s+/g, ' ').trim(),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 600);
+    await this.app.loadTrack(track, { title: meta.title || undefined, ...(synopsis ? { synopsis } : {}) });
     this.syncHide();
     this.app.toast(this.app.state.t('toast.youtube', { n: track.cues.length }), undefined, 3500);
   }

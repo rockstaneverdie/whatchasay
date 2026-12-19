@@ -434,7 +434,7 @@ export const scenarios = {
       selectedInPrompt: /SELECTED: "\w+"/.test(user),
       stableFirst: user.indexOf('TRANSCRIPT:') < user.indexOf('TARGET:'),
       cachedRoundTripMs: cacheMs,
-      cachedNote: cached.text.includes('из кэша'),
+      cachedNote: cached.text.includes('уже объяснял'),
     };
   },
 
@@ -478,9 +478,9 @@ export const scenarios = {
   async 'm2-errors'(ctx) {
     const out = {};
     const cases = [
-      ['badkey', 'Ключ не подошёл', 'Открыть настройки'],
+      ['badkey', 'Ключ нейросети не подошёл', 'Открыть настройки'],
       ['rate', 'через 30 с', 'Повторить'],
-      ['empty', 'Пустой ответ', 'Повторить'],
+      ['empty', 'ничего не ответила', 'Повторить'],
     ];
     await setupSample(ctx);
     for (const [model, expected, button] of cases) {
@@ -499,7 +499,7 @@ export const scenarios = {
     await setModel(ctx, 'ok', false, 'http://localhost:5599/v1');
     await (await shadowFind(ctx, '.panel .line.active .w')).click();
     const net = await waitCard(ctx, (c) => c.status === 'error', 'network error', 8000);
-    if (!net.text.includes('Нет связи')) throw new Error(net.text);
+    if (!net.text.includes('Нет интернета')) throw new Error(net.text);
     out.network = net.text.split('Пробел')[0].trim();
     await ctx.driver.actions().sendKeys(Key.ESCAPE).perform();
     return out;
@@ -527,7 +527,7 @@ export const scenarios = {
     const ms = Date.now() - t0;
     await ctx.shot('m2-timeout');
     await ctx.driver.actions().sendKeys(Key.ESCAPE).perform();
-    if (!card.text.includes('15 секунд')) throw new Error(card.text);
+    if (!card.text.includes('долго молчит')) throw new Error(card.text);
     await setModel(ctx, 'ok');
     return { cancelled: true, timeoutAfterMs: ms };
   },
@@ -596,10 +596,11 @@ export const scenarios = {
       .move({ origin: await driver.findElement(By.css('video')) })
       .perform();
     await (await shadowFind(ctx, '.fab')).click();
+    await unfoldSources(ctx);
     const item = await driver.wait(
       async () =>
         driver.executeScript(
-          `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.group button')].find((b) => b.textContent.includes('English (fixture)'))`,
+          `return [...document.querySelector('${HOST}').shadowRoot.querySelectorAll('.menu .sources button')].find((b) => b.textContent.includes('English (fixture)'))`,
         ),
       4000,
       'page track not listed',
@@ -726,7 +727,7 @@ export const scenarios = {
     await (await shadowFind(ctx, '.card [aria-label="Сохранить"]')).click();
     const saved = await waitFor(ctx, (q) => q.toast && q.toast.includes('Фраза сохранена'), 'saved toast');
     await (await shadowFind(ctx, '.card [aria-label="Ещё действия"]')).click();
-    await (await shadowFind(ctx, '.card [aria-label="Полезно"]')).click();
+    await (await shadowFind(ctx, '.card [aria-label="Понятно"]')).click();
     const more = await ctx.driver.executeScript(
       "return [...document.querySelector('subtext-overlay').shadowRoot.querySelectorAll('.card .actions .btn')].find((b) => b.textContent.trim() === 'Подробнее')",
     );
@@ -761,7 +762,7 @@ export const scenarios = {
     (await shadowFindAll(ctx, '.dialog .result'))[0].click();
     const done = await waitFor(
       ctx,
-      (p) => p.toast && p.toast.includes('OpenSubtitles'),
+      (p) => p.toast && p.toast.includes('Нашёл субтитры'),
       'download toast',
       8000,
     );
@@ -808,7 +809,7 @@ export const scenarios = {
       'results',
     );
     (await shadowFindAll(ctx, '.dialog .result'))[0].click();
-    out.quota = (await waitDialog(ctx, (t) => t.includes('Лимит'), 'quota')).slice(0, 80);
+    out.quota = (await waitDialog(ctx, (t) => t.includes('скачивания закончились'), 'quota')).slice(0, 80);
     await ctx.shot('m4-os-quota');
     await driver.actions().sendKeys(Key.ESCAPE).perform();
     await e2eCall(ctx, 'os-test-key', 'e2e-key');
@@ -825,6 +826,7 @@ export const scenarios = {
     );
     await driver.wait(async () => driver.executeScript(`return !!document.querySelector('${HOST}')`), 8000);
     await openMenu(ctx);
+    await unfoldSources(ctx);
     const items = await driver.wait(
       async () => {
         const t = await driver.executeScript(
@@ -840,7 +842,7 @@ export const scenarios = {
     await clickMenuButton(ctx, 'seg-*.vtt');
     const vtt = await waitFor(
       ctx,
-      (q) => q.lines === 29 && q.toast?.includes('со страницы'),
+      (q) => q.lines === 29 && q.toast?.includes('с сайта'),
       'segmented vtt loaded',
       8000,
     );
@@ -902,6 +904,8 @@ async function setModel(ctx, model, _reload = true, baseUrl = 'http://localhost:
     provider: 'custom',
     baseUrls: { custom: baseUrl },
     models: { custom: model },
+    // Backup models from an earlier connection check would hide the error under test.
+    fallbackModels: { custom: [] },
   });
 }
 
@@ -950,6 +954,13 @@ async function openMenu(ctx) {
   );
   if (!open) await (await shadowFind(ctx, '.fab')).click();
   await shadowFind(ctx, '.menu');
+}
+
+async function unfoldSources(ctx) {
+  await ctx.driver.executeScript(
+    `const f = document.querySelector('${HOST}').shadowRoot.querySelector('.menu .link[aria-expanded="false"]');
+    if (f) f.click();`,
+  );
 }
 
 async function clickMenuButton(ctx, text) {

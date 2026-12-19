@@ -63,7 +63,7 @@ describe('YouTubeAdapter', () => {
     const [track, media] = app.loadTrack.mock.calls[0]!;
     expect(track).toMatchObject({ source: 'youtube', lang: 'en', label: 'YouTube · English' });
     expect(track.cues[0]!.text).toBe('Hello there.');
-    expect(media).toEqual({ title: 'An invented short film' });
+    expect(media).toEqual({ title: 'An invented short film', synopsis: 'YouTube video by Someone.' });
     expect(document.documentElement.getAttribute('data-whatchasay-cc')).toBe('hide');
   });
 

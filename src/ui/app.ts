@@ -21,7 +21,7 @@ import { listPageTracks, readPageTrack } from '../core/player/page-tracks';
 import type { MediaInfo, Track } from '../core/subtitles/types';
 import { sha256Hex } from '../utils/hash';
 import { log, safe } from '../utils/log';
-import { pageTitle, pageUrl, sceneTimeFromUrl } from '../utils/page';
+import { pageDescription, pageTitle, pageUrl, sceneTimeFromUrl } from '../utils/page';
 import type { OverlayActions } from './actions';
 import { OverlayHost } from './host';
 import Overlay from './Overlay.svelte';
@@ -515,7 +515,12 @@ export class SubtextApp {
     try {
       const { track } = await trackFromFile(bytes, name, encoding);
       const known = await sendBg({ type: 'library/track-info', trackId: track.id }).catch(() => null);
-      const info: MediaInfo = { ...guessMediaInfo(name, pageTitle()), ...(known ?? {}) };
+      const description = pageDescription();
+      const info: MediaInfo = {
+        ...guessMediaInfo(name, pageTitle()),
+        ...(description ? { synopsis: description } : {}),
+        ...(known ?? {}),
+      };
       this.setTrack(track);
       this.state.mediaInfo = info;
       this.mediaKey ||= await this.computeMediaKey();
@@ -532,7 +537,12 @@ export class SubtextApp {
   /** Loads a track from a non-file source; `media` (e.g. from OpenSubtitles) wins over the page title guess. */
   async loadTrack(track: Track, media?: MediaInfo) {
     this.setTrack(track);
-    this.state.mediaInfo = { ...guessMediaInfo(undefined, pageTitle()), ...(media ?? {}) };
+    const description = pageDescription();
+    this.state.mediaInfo = {
+      ...guessMediaInfo(undefined, pageTitle()),
+      ...(description ? { synopsis: description } : {}),
+      ...(media ?? {}),
+    };
     this.mediaKey ||= await this.computeMediaKey();
     await sendBg({
       type: 'library/save',

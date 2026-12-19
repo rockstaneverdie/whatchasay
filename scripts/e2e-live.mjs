@@ -122,7 +122,7 @@ export const liveScenarios = {
     await clickMenuButton(ctx, english);
     const imported = await waitFor(
       ctx,
-      (p) => p.toast && p.toast.includes('Импортирована'),
+      (p) => p.toast && p.toast.includes('Включил субтитры'),
       'import toast',
       20000,
     );
@@ -286,7 +286,7 @@ async function liveEmbed(ctx, which) {
   if (dropped !== true) throw new Error(`drop in the ${which} frame: ${dropped}`);
   const loaded = await waitFor(
     ctx,
-    (p) => p.toast && p.toast.includes('Загружено'),
+    (p) => p.toast && p.toast.includes('Субтитры включены'),
     'subtitles loaded in the frame',
     8000,
   );

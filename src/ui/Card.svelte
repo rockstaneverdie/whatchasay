@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { autoUpdate, computePosition, flip, offset, shift, type VirtualElement } from '@floating-ui/dom';
+  import {
+    arrow,
+    autoUpdate,
+    computePosition,
+    flip,
+    offset,
+    shift,
+    type VirtualElement,
+  } from '@floating-ui/dom';
   import { splitBold } from '../core/ai/response-parser';
   import { formatHotkey } from '../core/player/hotkeys';
   import type { MessageKey } from '../i18n';
@@ -17,6 +25,7 @@
   let { ui, card, actions, root }: Props = $props();
 
   let el: HTMLDivElement | undefined = $state();
+  let tailEl: HTMLSpanElement | undefined = $state();
   let moreOpen = $state(false);
 
   const segments = $derived(splitBold(card.text.trim()));
@@ -42,17 +51,26 @@
   // FR-I3: above the phrase, flipping/shifting when there is no room. Stays inside the video box.
   $effect(() => {
     const floating = el;
-    if (!floating) return;
+    const tail = tailEl;
+    if (!floating || !tail) return;
     void card.target;
     const ref = reference();
     const update = () =>
       computePosition(ref, floating, {
         placement: 'top',
         strategy: 'absolute',
-        middleware: [offset(10), flip({ boundary: root, padding: 8 }), shift({ boundary: root, padding: 8 })],
-      }).then(({ x, y }) => {
+        middleware: [
+          offset(14),
+          flip({ boundary: root, padding: 8 }),
+          shift({ boundary: root, padding: 8 }),
+          arrow({ element: tail, padding: 18 }),
+        ],
+      }).then(({ x, y, placement, middlewareData }) => {
         floating.style.left = `${x}px`;
         floating.style.top = `${y}px`;
+        // The speech-bubble tail points at the phrase: below the card, or above it after a flip.
+        floating.dataset.side = placement.startsWith('bottom') ? 'bottom' : 'top';
+        tail.style.left = `${middlewareData.arrow?.x ?? 0}px`;
       });
     return autoUpdate(ref, floating, update, { animationFrame: false });
   });
@@ -91,12 +109,14 @@
 <div
   bind:this={el}
   class="card interactive"
+  data-side="top"
   data-status={card.status}
   data-cached={card.cached}
   role="dialog"
   aria-modal="false"
   aria-label={card.type ? ui.t(`type.${card.type}`) : ui.t('card.loading')}
 >
+  <span class="tail" bind:this={tailEl} aria-hidden="true"></span>
   <div class="head">
     {#if card.type}
       <span class="chip">{ui.t(`type.${card.type}`)}</span>
@@ -215,18 +235,39 @@
 </div>
 
 <style>
+  /* A comic speech-bubble tail: a rotated square with the card's border on two sides. */
+  .tail {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: var(--bg-card);
+    border: 2px solid var(--text);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .card:global([data-side='top']) .tail {
+    bottom: -9px;
+    border-top: 0;
+    border-left: 0;
+  }
+
+  .card:global([data-side='bottom']) .tail {
+    top: -9px;
+    border-bottom: 0;
+    border-right: 0;
+  }
+
   .card {
     position: absolute;
     left: 0;
     top: 0;
     width: min(360px, calc(100cqw - 24px));
     padding: 12px 14px 10px;
-    border-radius: 16px;
-    border: 1px solid var(--hairline);
+    border-radius: 20px;
+    border: 2px solid var(--text);
     background: var(--bg-card);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4);
-    backdrop-filter: blur(var(--blur)) saturate(1.4);
-    box-shadow: var(--shadow);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
     font-size: 15px;
     line-height: 1.4;
     z-index: 10;
