@@ -12,7 +12,8 @@
 
   interface Props {
     settings: Settings;
-    section: 'learning' | 'look' | 'keys';
+    /** The everyday settings (`learning`, `look`), or the folded-away rest. */
+    section: 'learning' | 'look' | 'learning-more' | 'look-more' | 'keys';
     t: (key: PageKey, params?: Record<string, string | number>) => string;
   }
 
@@ -68,105 +69,108 @@
           <option value="en-simple">{t('opt.outLang.en')}</option>
         </select>
       </label>
+    </section>
+  {:else if section === 'learning-more'}
+    <section>
+      <h2>{t('opt.explain')}</h2>
       <label class="check">
         <input type="checkbox" bind:checked={settings.onlyPast} onchange={save} />
         {t('opt.onlyPast')}
       </label>
-      <details>
-        <summary>{t('opt.advanced')}</summary>
-        <div class="grid">
-          <label class="field">
-            <span>{t('opt.budget')}</span>
-            <input
-              type="number"
-              min="2000"
-              step="1000"
-              bind:value={settings.contextBudgetTokens}
-              onchange={save}
-            />
-          </label>
-          <label class="field">
-            <span>{t('opt.window')}</span>
-            <input type="number" min="10" step="10" bind:value={settings.contextWindowCues} onchange={save} />
-          </label>
-        </div>
-      </details>
+      <div class="grid">
+        <label class="field">
+          <span>{t('opt.budget')}</span>
+          <input
+            type="number"
+            min="2000"
+            step="1000"
+            bind:value={settings.contextBudgetTokens}
+            onchange={save}
+          />
+        </label>
+        <label class="field">
+          <span>{t('opt.window')}</span>
+          <input type="number" min="10" step="10" bind:value={settings.contextWindowCues} onchange={save} />
+        </label>
+      </div>
     </section>
   {:else if section === 'look'}
     <section>
       <h2>{t('look.subs')}</h2>
       <div class="look">
         <div class="controls">
-          <div class="choice" role="radiogroup" aria-label={t('look.subs')}>
-            {#each ['bottom', 'side'] as const as l (l)}
-              <label class="opt" class:on={settings.panel.layout === l}>
-                <input type="radio" bind:group={settings.panel.layout} value={l} onchange={save} />
-                <strong>{t(`look.layout.${l}`)}</strong>
-                <span>{t(`look.layout.${l}.hint`)}</span>
-              </label>
-            {/each}
-          </div>
-
+          <label class="field">
+            <span>{t('look.size')}: {Math.round(settings.panel.fontScale * 100)}%</span>
+            <input
+              type="range"
+              min="0.7"
+              max="1.6"
+              step="0.05"
+              bind:value={settings.panel.fontScale}
+              oninput={save}
+            />
+          </label>
           {#if settings.panel.layout === 'bottom'}
-            <div class="grid">
-              <label class="field">
-                <span>{t('look.position')}</span>
-                <select bind:value={settings.panel.position} onchange={save}>
-                  <option value="bottom">{t('look.position.bottom')}</option>
-                  <option value="top">{t('look.position.top')}</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>{t('look.offset')}: {settings.panel.offsetPct}%</span>
-                <input type="range" min="4" max="40" bind:value={settings.panel.offsetPct} oninput={save} />
-              </label>
-            </div>
-          {:else}
-            <div class="grid">
-              <label class="field">
-                <span>{t('opt.panel.side')}</span>
-                <select bind:value={settings.panel.side} onchange={save}>
-                  <option value="right">{t('opt.panel.side.right')}</option>
-                  <option value="left">{t('opt.panel.side.left')}</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>{t('opt.panel.width')}: {settings.panel.widthPct}</span>
-                <input type="range" min="28" max="40" bind:value={settings.panel.widthPct} oninput={save} />
-              </label>
-            </div>
-          {/if}
-
-          <div class="grid">
             <label class="field">
-              <span>{t('look.size')}: {Math.round(settings.panel.fontScale * 100)}%</span>
-              <input
-                type="range"
-                min="0.7"
-                max="1.6"
-                step="0.05"
-                bind:value={settings.panel.fontScale}
-                oninput={save}
-              />
-            </label>
-            <label class="field">
-              <span>{t('opt.panel.textBg')}</span>
-              <select bind:value={settings.panel.textBg} onchange={save}>
-                <option value="glass">{t('opt.panel.textBg.glass')}</option>
-                <option value="shadow">{t('opt.panel.textBg.shadow')}</option>
-                <option value="solid">{t('opt.panel.textBg.solid')}</option>
+              <span>{t('look.position')}</span>
+              <select bind:value={settings.panel.position} onchange={save}>
+                <option value="bottom">{t('look.position.bottom')}</option>
+                <option value="top">{t('look.position.top')}</option>
               </select>
             </label>
-          </div>
-          <label class="check">
-            <input type="checkbox" bind:checked={settings.panel.hideSiteCaptions} onchange={save} />
-            {t('look.hideSite')}
-          </label>
+          {/if}
         </div>
         <figure class="preview">
           <SubtitlePreview panel={settings.panel} />
           <figcaption class="muted">{t('look.preview')}</figcaption>
         </figure>
+      </div>
+    </section>
+  {:else if section === 'look-more'}
+    <section>
+      <h2>{t('look.subs')}</h2>
+      <div class="controls">
+        <div class="choice" role="radiogroup" aria-label={t('look.subs')}>
+          {#each ['bottom', 'side'] as const as l (l)}
+            <label class="opt" class:on={settings.panel.layout === l}>
+              <input type="radio" bind:group={settings.panel.layout} value={l} onchange={save} />
+              <strong>{t(`look.layout.${l}`)}</strong>
+              <span>{t(`look.layout.${l}.hint`)}</span>
+            </label>
+          {/each}
+        </div>
+        {#if settings.panel.layout === 'bottom'}
+          <label class="field">
+            <span>{t('look.offset')}: {settings.panel.offsetPct}%</span>
+            <input type="range" min="4" max="40" bind:value={settings.panel.offsetPct} oninput={save} />
+          </label>
+        {:else}
+          <div class="grid">
+            <label class="field">
+              <span>{t('opt.panel.side')}</span>
+              <select bind:value={settings.panel.side} onchange={save}>
+                <option value="right">{t('opt.panel.side.right')}</option>
+                <option value="left">{t('opt.panel.side.left')}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{t('opt.panel.width')}: {settings.panel.widthPct}</span>
+              <input type="range" min="28" max="40" bind:value={settings.panel.widthPct} oninput={save} />
+            </label>
+          </div>
+        {/if}
+        <label class="field">
+          <span>{t('opt.panel.textBg')}</span>
+          <select bind:value={settings.panel.textBg} onchange={save}>
+            <option value="glass">{t('opt.panel.textBg.glass')}</option>
+            <option value="shadow">{t('opt.panel.textBg.shadow')}</option>
+            <option value="solid">{t('opt.panel.textBg.solid')}</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" bind:checked={settings.panel.hideSiteCaptions} onchange={save} />
+          {t('look.hideSite')}
+        </label>
       </div>
     </section>
 
@@ -334,16 +338,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 0 20px;
-  }
-
-  details {
-    margin-top: 12px;
-  }
-
-  summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--muted);
   }
 
   .hotkeys input {

@@ -5,8 +5,6 @@
   import { sendBg, type BgResponses, type TabRequest, type TabStatus } from '../../core/messaging/types';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
-  import Speech from '../../ui/pages/Speech.svelte';
-  import { popupMood } from '../../ui/brand/moods';
   import { WORDMARK } from '../../ui/brand/wordmark';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
@@ -23,25 +21,13 @@
 
   const t = (key: PageKey, params?: Record<string, string | number>) => pageT(settings.uiLang, key, params);
   const def = $derived(provider ? getProvider(provider.active) : null);
-  /** The mascot speaks up only when something needs doing; otherwise it stays out of the way. */
-  const line = $derived.by(() => {
-    if (!loaded) return '';
-    if (provider && !provider.configured) return t('popup.say.noAi');
+  /** One plain line when there is nothing else to show or something blocks the overlay. */
+  const hint = $derived.by(() => {
+    if (!loaded || (provider && !provider.configured)) return '';
     if (status?.closedPlayer) return t('popup.closedPlayer');
-    if (!status?.hasVideo) return stats && stats.due > 0 ? t('popup.say.due', { n: stats.due }) : '';
-    if (!status.trackLabel) return t('popup.say.noSubs');
+    if (!status?.hasVideo) return t('popup.hint.noVideo');
     return '';
   });
-  // The mascot says how things stand before any text is read.
-  const mood = $derived(
-    popupMood({
-      loaded,
-      configured: provider?.configured ?? true,
-      hasVideo: !!status?.hasVideo,
-      hasTrack: !!status?.trackLabel,
-      due: stats?.due ?? 0,
-    }),
-  );
 
   async function toTab<T>(msg: TabRequest): Promise<T | null> {
     if (tabId === null) return null;
@@ -135,8 +121,6 @@
     </a>
   </header>
 
-  {#if line}<Speech {mood} text={line} size={58} layout="row" compact />{/if}
-
   {#if !loaded}
     <div class="card skeleton" aria-busy="true"></div>
   {:else}
@@ -151,8 +135,8 @@
       <button type="button" class="mark" onclick={() => openPage('ai')}>{t('popup.connect')}</button>
     {/if}
 
-    {#if !line && !status?.hasVideo}
-      <p class="hint">{t('popup.hint.noVideo')}</p>
+    {#if hint}
+      <p class="hint">{hint}</p>
     {/if}
 
     {#if status?.hasVideo}

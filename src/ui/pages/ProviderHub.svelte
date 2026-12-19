@@ -13,7 +13,7 @@
   import { loadSecrets, saveSecrets } from '../../core/storage/secrets';
   import { loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import type { PageKey } from '../../i18n/pages';
-  import Speech from './Speech.svelte';
+  import Mascot from '../brand/Mascot.svelte';
   import { checkMood } from '../brand/moods';
   import ProviderTile from './ProviderTile.svelte';
 
@@ -185,18 +185,6 @@
     const k = known[r.code];
     return k ? t(k) : t('conn.err.other', { msg: r.message || r.code });
   }
-
-  /** What the mascot says about the check; nothing before one starts. */
-  const checkLine = $derived.by(() => {
-    const r = currentCheck.result;
-    if (currentCheck.state === 'checking') return t('hub.checking');
-    if (currentCheck.state === 'ok' && r?.ok)
-      return r.degraded
-        ? t('hub.degraded')
-        : `${t('hub.ok')}. ${t('hub.okDetail', { model: r.model, s: seconds(r.latencyMs) })}`;
-    if (currentCheck.state === 'error' && r && !r.ok) return errorText(current, r);
-    return '';
-  });
 
   /** The mascot follows the check: thinking, delighted or upset; curious until a provider is set up. */
   const mood = $derived(checkMood(currentCheck.state, ready(current.id)));
@@ -390,13 +378,11 @@
               onclick={() => check(current.id)}
               >{currentCheck.state === 'checking' ? t('hub.checking') : t('hub.check')}</button
             >
-            {#if showMascot && checkLine}
-              <!-- The mascot speaks only about the check, in its own bubble beside the button. -->
-              <div class="say" role="status">
-                <Speech {mood} text={checkLine} size={44} layout="row" compact />
-              </div>
-            {/if}
-            <span class="result" class:hidden={showMascot} role="status" aria-live="polite">
+            <span class="result" role="status" aria-live="polite">
+              {#if showMascot && currentCheck.state !== 'idle'}
+                <!-- The face says how the check went; the words beside it say what happened. -->
+                <Mascot {mood} size={30} sparks class="check-face" />
+              {/if}
               {#if currentCheck.state === 'ok' && currentCheck.result?.ok}
                 <span class="tag mark">✓ {t('hub.ok')}</span>
                 <span class="muted"
@@ -553,13 +539,8 @@
     align-items: center;
   }
 
-  .say {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  .result.hidden {
-    display: none;
+  .result :global(.check-face) {
+    color: var(--text);
   }
 
   .title {

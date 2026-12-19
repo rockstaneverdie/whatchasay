@@ -241,19 +241,19 @@
     width: 14px;
     height: 14px;
     background: var(--bg-card);
-    border: 2px solid var(--text);
+    border: 1px solid var(--card-line);
     transform: rotate(45deg);
     pointer-events: none;
   }
 
   .card:global([data-side='top']) .tail {
-    bottom: -9px;
+    bottom: -8px;
     border-top: 0;
     border-left: 0;
   }
 
   .card:global([data-side='bottom']) .tail {
-    top: -9px;
+    top: -8px;
     border-bottom: 0;
     border-right: 0;
   }
@@ -264,10 +264,11 @@
     top: 0;
     width: min(360px, calc(100cqw - 24px));
     padding: 12px 14px 10px;
-    border-radius: 20px;
-    border: 2px solid var(--text);
+    --card-line: color-mix(in srgb, var(--text) 18%, transparent);
+    border-radius: 18px;
+    border: 1px solid var(--card-line);
     background: var(--bg-card);
-    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
     font-size: 15px;
     line-height: 1.4;
     z-index: 10;

@@ -19,7 +19,8 @@
 
   const TABS = ['ai', 'review', 'phrases', 'settings'] as const;
   /** Sections of the one Settings page; old links (#look, #sources…) land on them. */
-  const SECTIONS = ['learning', 'look', 'sources', 'keys', 'data'] as const;
+  const SECTIONS = ['learning', 'look', 'more', 'sources', 'keys', 'data'] as const;
+  let moreOpen = $state(false);
   type Tab = (typeof TABS)[number];
   /** Old links (#settings) land on the AI tab. */
   const parse = (h: string): Tab =>
@@ -49,9 +50,11 @@
     const onHash = () => {
       const h = location.hash.slice(1);
       tab = parse(h);
-      // A section link scrolls to its part of the Settings page.
-      if ((SECTIONS as readonly string[]).includes(h))
+      // A section link scrolls to its part of the Settings page, unfolding "More" when it is there.
+      if ((SECTIONS as readonly string[]).includes(h)) {
+        if (!['learning', 'look'].includes(h)) moreOpen = true;
         setTimeout(() => document.getElementById(h)?.scrollIntoView(), 50);
+      }
     };
     onHash();
     addEventListener('hashchange', onHash);
@@ -91,10 +94,13 @@
         <div class="sections">
           <div id="learning"><SettingsForm bind:settings section="learning" {t} /></div>
           <div id="look"><SettingsForm bind:settings section="look" {t} /></div>
-          <div id="sources"><Sources bind:settings {t} /></div>
-          <details id="keys" class="more">
+          <!-- Everything beyond the everyday settings, for those who want it. -->
+          <details id="more" class="more" bind:open={moreOpen}>
             <summary>{t('opt.more')}</summary>
-            <SettingsForm bind:settings section="keys" {t} />
+            <SettingsForm bind:settings section="look-more" {t} />
+            <SettingsForm bind:settings section="learning-more" {t} />
+            <div id="sources"><Sources bind:settings {t} /></div>
+            <div id="keys"><SettingsForm bind:settings section="keys" {t} /></div>
             <div id="data"><Data bind:settings {t} /></div>
           </details>
         </div>

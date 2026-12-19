@@ -140,7 +140,7 @@ textarea {
   box-sizing: border-box;
   min-height: 44px;
   padding: 9px 14px;
-  border: 2px solid var(--line);
+  border: 1.5px solid var(--line);
   border-radius: var(--r-s);
   background: var(--surface);
   transition:
@@ -162,7 +162,7 @@ textarea:focus {
   outline: none;
 }
 
-/* Buttons sit on a small ledge and press down into it. */
+/* Plain buttons: a thin outline; pressing nudges them down a little. */
 button,
 .btn {
   display: inline-flex;
@@ -172,14 +172,14 @@ button,
   box-sizing: border-box;
   min-height: 44px;
   padding: 9px 18px;
-  border: 2px solid var(--line);
+  border: 1.5px solid var(--line);
   border-radius: var(--r-s);
   background: var(--surface);
   color: var(--text);
-  font-weight: 750;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--line);
+  box-shadow: none;
   transition:
     transform 0.12s var(--spring),
     box-shadow 0.12s,
@@ -195,8 +195,7 @@ button:hover,
 
 button:active,
 .btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--line);
+  transform: translateY(1px);
 }
 
 button.primary,
@@ -204,7 +203,6 @@ button.primary,
   border-color: var(--text);
   background: var(--text);
   color: var(--bg);
-  box-shadow: 0 3px 0 var(--press);
 }
 
 button.primary:hover,
@@ -218,7 +216,6 @@ button.mark,
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
-  box-shadow: 0 3px 0 #b8204c;
 }
 
 button.mark:hover,
@@ -226,11 +223,6 @@ button.mark:hover,
   border-color: var(--accent);
   color: var(--on-accent);
   filter: brightness(1.05);
-}
-
-button.mark:active,
-.btn.mark:active {
-  box-shadow: 0 1px 0 #b8204c;
 }
 
 button.ghost,
@@ -284,9 +276,9 @@ kbd {
   display: inline-block;
   min-width: 1.5em;
   padding: 1px 7px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
   background: var(--surface);
   font: 800 12px/1.4 var(--font);
   text-align: center;

@@ -69,17 +69,6 @@ describe('mascot geometry', () => {
 });
 
 describe('mascot moods by place', () => {
-  it('popup: thinking while loading, upset without an AI, happy when everything is ready', async () => {
-    const { popupMood } = await import('../../src/ui/brand/moods');
-    const base = { loaded: true, configured: true, hasVideo: false, hasTrack: false, due: 0 };
-    expect(popupMood({ ...base, loaded: false })).toBe('think');
-    expect(popupMood({ ...base, configured: false })).toBe('oops');
-    expect(popupMood(base)).toBe('idle');
-    expect(popupMood({ ...base, hasVideo: true })).toBe('curious');
-    expect(popupMood({ ...base, hasVideo: true, hasTrack: true })).toBe('happy');
-    expect(popupMood({ ...base, due: 3 })).toBe('aha');
-  });
-
   it('card: thinks, gets it, is glad when saved, upset on errors', async () => {
     const { cardMood } = await import('../../src/ui/brand/moods');
     expect(cardMood('loading')).toBe('think');

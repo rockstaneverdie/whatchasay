@@ -17,6 +17,8 @@
 
   /** The list of other subtitle sources is folded away while subtitles are on. */
   let showSources = $state(false);
+  /** Everything beyond the subtitles themselves. */
+  let showMore = $state(false);
 
   const watching = $derived(formatMediaInfo(ui.mediaInfo));
   const shift = $derived(ui.offsetMs / 1000);
@@ -30,6 +32,7 @@
   function toggleMenu() {
     ui.menuOpen = !ui.menuOpen;
     showSources = false;
+    showMore = false;
     if (ui.menuOpen) actions.refreshSniffed();
   }
 
@@ -79,15 +82,6 @@
 
   {#if ui.menuOpen}
     <div class="menu glass" role="menu" tabindex="-1" onkeydown={onKeydown}>
-      <!-- What we are watching: the AI uses it, so it is the first thing to see and fix. -->
-      <div class="block watching">
-        <span class="caption">{ui.t('menu.watching')}</span>
-        <button type="button" class="title" role="menuitem" onclick={run(() => (ui.mediaFormOpen = true))}>
-          <span class="name">{watching || ui.t('menu.watching.unknown')}</span>
-          <span class="edit">{ui.t('menu.watching.edit')}</span>
-        </button>
-      </div>
-
       <div class="block">
         {#if ui.track}
           <div class="row">
@@ -155,57 +149,72 @@
         {/if}
       </div>
 
-      {#if ui.track}
-        <!-- Subtitles out of step with speech: the most common fix, in plain words. -->
-        <div class="block">
-          <span class="caption">{ui.t('menu.sync')}</span>
-          <div class="sync">
-            <button type="button" onclick={() => actions.nudgeOffset(-500)}
-              >{ui.t('menu.sync.earlier')}</button
-            >
-            <output>{shiftLabel}</output>
-            <button type="button" onclick={() => actions.nudgeOffset(500)}>{ui.t('menu.sync.later')}</button>
-          </div>
-          <button type="button" class="wide" disabled={ui.syncing} onclick={run(actions.syncByAudio)}
-            >{ui.t('menu.sync.audio')}</button
-          >
+      <!-- The rest only when asked for: what is playing, timing, layout, which video. -->
+      <button type="button" class="link more" aria-expanded={showMore} onclick={() => (showMore = !showMore)}
+        >{ui.t('menu.more')} {showMore ? '▴' : '▾'}</button
+      >
+      {#if showMore}
+        <div class="block watching">
+          <span class="caption">{ui.t('menu.watching')}</span>
+          <button type="button" class="title" role="menuitem" onclick={run(() => (ui.mediaFormOpen = true))}>
+            <span class="name">{watching || ui.t('menu.watching.unknown')}</span>
+            <span class="edit">{ui.t('menu.watching.edit')}</span>
+          </button>
         </div>
 
-        <div class="block">
-          <span class="caption">{ui.t('menu.layout')}</span>
-          <div class="seg" role="radiogroup" aria-label={ui.t('menu.layout')}>
-            {#each ['bottom', 'side'] as const as l (l)}
+        {#if ui.track}
+          <!-- Subtitles out of step with speech: the most common fix, in plain words. -->
+          <div class="block">
+            <span class="caption">{ui.t('menu.sync')}</span>
+            <div class="sync">
+              <button type="button" onclick={() => actions.nudgeOffset(-500)}
+                >{ui.t('menu.sync.earlier')}</button
+              >
+              <output>{shiftLabel}</output>
+              <button type="button" onclick={() => actions.nudgeOffset(500)}>{ui.t('menu.sync.later')}</button
+              >
+            </div>
+            <button type="button" class="wide" disabled={ui.syncing} onclick={run(actions.syncByAudio)}
+              >{ui.t('menu.sync.audio')}</button
+            >
+          </div>
+
+          <div class="block">
+            <span class="caption">{ui.t('menu.layout')}</span>
+            <div class="seg" role="radiogroup" aria-label={ui.t('menu.layout')}>
+              {#each ['bottom', 'side'] as const as l (l)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={ui.settings.panel.layout === l}
+                  class:on={ui.settings.panel.layout === l}
+                  onclick={() => actions.setLayout(l)}>{ui.t(`menu.layout.${l}`)}</button
+                >
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        {#if ui.videos.length > 1}
+          <div class="block">
+            <span class="caption">{ui.t('menu.video')}</span>
+            {#each ui.videos as v (v.index)}
               <button
                 type="button"
-                role="radio"
-                aria-checked={ui.settings.panel.layout === l}
-                class:on={ui.settings.panel.layout === l}
-                onclick={() => actions.setLayout(l)}>{ui.t(`menu.layout.${l}`)}</button
+                role="menuitemradio"
+                aria-checked={v.current}
+                class="item"
+                onclick={run(() => actions.selectVideo(v.index))}
               >
+                {v.current ? '● ' : ''}{ui.t('menu.video.item', {
+                  n: v.index + 1,
+                  w: Math.round(v.width),
+                  h: Math.round(v.height),
+                })}
+              </button>
             {/each}
           </div>
-        </div>
-      {/if}
-
-      {#if ui.videos.length > 1}
-        <div class="block">
-          <span class="caption">{ui.t('menu.video')}</span>
-          {#each ui.videos as v (v.index)}
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={v.current}
-              class="item"
-              onclick={run(() => actions.selectVideo(v.index))}
-            >
-              {v.current ? '● ' : ''}{ui.t('menu.video.item', {
-                n: v.index + 1,
-                w: Math.round(v.width),
-                h: Math.round(v.height),
-              })}
-            </button>
-          {/each}
-        </div>
+        {/if}
       {/if}
 
       <button type="button" class="item" role="menuitem" onclick={actions.toggleFullscreen}
@@ -373,6 +382,13 @@
   .switch[aria-checked='true'] .knob {
     background: var(--on-accent);
     transform: translateX(18px);
+  }
+
+  .link.more {
+    align-self: flex-start;
+    margin: 2px 8px;
+    padding: 4px 0;
+    color: var(--text-muted);
   }
 
   .link {

@@ -404,3 +404,28 @@ the level choice looked like an idea for its own sake, and the mascot talked too
   box so the translucent boxes of wrapped parts no longer overlap into a darker band. While the
   pointer moves over the video or playback is paused, the subtitles step up out of the way of the
   player's control bar.
+
+## D-028 — A silent mascot, a one-page start, advanced settings on request
+
+2026-12-19. Owner feedback: the mascot does not need words ("I'm not peeking" can be shown, not
+said); the interface should be calmer; advanced features only when the user wants them; the start
+must be as simple as possible.
+
+- **The mascot does not talk.** The speech-bubble component is gone. On the first-run page the
+  mascot only changes its face: it looks away with its eyes shut while a key field has focus,
+  thinks during a check, is glad or upset after it, and reacts to the demo. In Settings a small face
+  sits beside the plain check result. The popup has no mascot lines; one plain hint appears only
+  when there is no video or the player cannot be reached.
+- **One-page start.** No stepper and no Next/Back: "Get a key" (opens AI Studio) and "Paste the key
+  here" (a paste checks it at once). Once connected, the same page shows the demo scene, a link to
+  YouTube and three keys in one line. Another AI and OpenSubtitles are folded away.
+- **Settings.** In view: the language of explanations, and subtitle size and position with a
+  preview. Everything else (layout, offset, text background, hiding site captions, theme and
+  interface language, context, subtitle sources, shortcuts, data) is under "More settings", which
+  unfolds by itself when a link points into it.
+- **Video menu.** Subtitles first; what is playing, timing, layout and video choice are under
+  "More".
+- **Calmer look.** Thin outlines, no ledge under buttons, no hard offset shadows, no marker strokes;
+  the explanation card has a hairline border and a soft shadow. Raspberry stays for the one main
+  button and the explained words.
+- Unused interface strings from earlier versions were removed.

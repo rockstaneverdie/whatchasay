@@ -2,23 +2,6 @@ import type { Mood } from './mascot-shapes';
 
 /** What the mascot feels in each place. Pure, so the choices are tested, not guessed. */
 
-export interface PopupFacts {
-  loaded: boolean;
-  configured: boolean;
-  hasVideo: boolean;
-  hasTrack: boolean;
-  due: number;
-}
-
-export function popupMood(f: PopupFacts): Mood | 'hello' {
-  if (!f.loaded) return 'think';
-  if (!f.configured) return 'oops';
-  if (f.due > 0 && !f.hasVideo) return 'aha';
-  if (f.hasVideo && f.hasTrack) return 'happy';
-  if (f.hasVideo) return 'curious';
-  return 'idle';
-}
-
 export type CardStatus = 'loading' | 'streaming' | 'done' | 'error';
 
 export function cardMood(status: CardStatus, saved = false): Mood {

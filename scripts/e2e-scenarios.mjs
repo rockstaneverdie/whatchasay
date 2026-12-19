@@ -711,8 +711,7 @@ export const scenarios = {
     } finally {
       await e2eCall(ctx, 'settings', { uiLang: 'ru', panel: { compact: 'auto' } });
     }
-    if (!menu.includes('Watching') || !menu.includes('Settings'))
-      throw new Error(`menu not English: ${menu}`);
+    if (!menu.includes('More') || !menu.includes('Settings')) throw new Error(`menu not English: ${menu}`);
     return { compact: p.compact, menu: menu.slice(0, 60) };
   },
 
@@ -968,8 +967,7 @@ async function clickMenuButton(ctx, text) {
   await ctx.driver.executeScript(
     `const r = document.querySelector('${HOST}').shadowRoot;
     const has = [...r.querySelectorAll('.menu button')].some((b) => b.textContent.includes(arguments[0]));
-    const fold = r.querySelector('.menu .link[aria-expanded="false"]');
-    if (!has && fold) fold.click();`,
+    if (!has) for (const fold of r.querySelectorAll('.menu .link[aria-expanded="false"]')) fold.click();`,
     text,
   );
   const b = await ctx.driver.wait(

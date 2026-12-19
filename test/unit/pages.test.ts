@@ -94,7 +94,8 @@ describe('popup', () => {
       'review/stats': { total: 0, due: 0 },
     });
     const { container } = render(Popup);
-    await waitFor(() => expect(container.textContent).toContain('Мне нужна нейросеть'));
-    expect(container.textContent).toContain('Подключить нейросеть');
+    // No chatter: one button says what to do.
+    await waitFor(() => expect(container.textContent).toContain('Подключить нейросеть'));
+    expect(container.querySelector('.bubble')).toBeNull();
   });
 });

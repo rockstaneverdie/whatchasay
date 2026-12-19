@@ -8,27 +8,30 @@
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../core/storage/settings';
   import { pageT, type PageKey } from '../../i18n/pages';
   import Logo from '../../ui/brand/Logo.svelte';
+  import Mascot from '../../ui/brand/Mascot.svelte';
   import type { Mood } from '../../ui/brand/mascot-shapes';
   import DemoScene from '../../ui/pages/DemoScene.svelte';
   import ProviderHub from '../../ui/pages/ProviderHub.svelte';
   import ProviderTile from '../../ui/pages/ProviderTile.svelte';
-  import Speech from '../../ui/pages/Speech.svelte';
   import { applyPageTheme } from '../../ui/pages/theme';
 
-  const STEPS = ['ai', 'subs', 'try'] as const;
+  /**
+   * First run, on one page: get a free key, paste it, try a phrase. Everything else (another AI,
+   * OpenSubtitles) is folded away for those who want it.
+   */
   const gemini = getProvider('gemini');
   const OS_SIGNUP = 'https://www.opensubtitles.com/en/users/sign_up';
   const OS_CONSUMERS = 'https://www.opensubtitles.com/en/consumers';
 
   let settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
   let loaded = $state(false);
-  let step = $state(0);
   let status = $state<ConnectionStatus | null>(null);
   let key = $state('');
   let keyFocused = $state(false);
   let checking = $state(false);
   let check = $state<TestResult | null>(null);
   let showOthers = $state(false);
+  let changing = $state(false);
   let hubState = $state<'idle' | 'checking' | 'ok' | 'error'>('idle');
   let demoState = $state<'idle' | 'loading' | 'done' | 'saved' | 'error'>('idle');
   let osKey = $state('');
@@ -39,34 +42,17 @@
   // A saved model means a check passed; a stored key alone proves nothing.
   const connected = $derived(!!status?.configured && !!status?.model);
 
-  /**
-   * The mascot's face and, only when something happens (a key is typed, a check runs, the demo
-   * answers), one short line. The step's heading already says what to do.
-   */
-  const speech = $derived.by((): { mood: Mood | 'hello'; text: string } => {
-    if (step === 0) {
-      if (keyFocused && !checking) return { mood: 'away', text: t('w.say.peek') };
-      if (checking || hubState === 'checking') return { mood: 'think', text: t('w.say.checking') };
-      if (check?.ok || hubState === 'ok')
-        return check?.ok && check.degraded
-          ? { mood: 'happy', text: t('w.say.degraded') }
-          : { mood: 'happy', text: t('w.say.ok') };
-      if ((check && !check.ok) || hubState === 'error') return { mood: 'oops', text: t('w.say.error') };
-      return { mood: connected ? 'happy' : 'hello', text: '' };
-    }
-    if (step === 1) {
-      if (osFocused && osState !== 'checking') return { mood: 'away', text: t('w.say.peek') };
-      if (osState === 'checking') return { mood: 'think', text: t('w.say.checking') };
-      if (osState === 'ok') return { mood: 'happy', text: t('w.say.subsOk') };
-      if (osState === 'bad') return { mood: 'oops', text: t('w.subs.bad') };
-      return { mood: 'curious', text: '' };
-    }
-    if (!connected) return { mood: 'oops', text: t('w.say.tryNoAi') };
-    if (demoState === 'loading') return { mood: 'think', text: '' };
-    if (demoState === 'done') return { mood: 'aha', text: t('w.say.done') };
-    if (demoState === 'saved') return { mood: 'happy', text: t('w.say.saved') };
-    if (demoState === 'error') return { mood: 'oops', text: t('w.say.error') };
-    return { mood: 'curious', text: '' };
+  /** The mascot shows how things go without a word: it looks away while a key is typed. */
+  const mood = $derived.by((): Mood | 'hello' => {
+    if (keyFocused || osFocused) return 'away';
+    if (checking || hubState === 'checking' || osState === 'checking' || demoState === 'loading')
+      return 'think';
+    if (demoState === 'done') return 'aha';
+    if (demoState === 'saved') return 'happy';
+    if ((check && !check.ok) || hubState === 'error' || osState === 'bad' || demoState === 'error')
+      return 'oops';
+    if (check?.ok || hubState === 'ok') return 'happy';
+    return connected ? 'curious' : 'hello';
   });
 
   onMount(async () => {
@@ -82,7 +68,7 @@
   });
 
   $effect(() => {
-    document.title = `WhatchaSay? — ${t(`w.step.${STEPS[step]}` as PageKey)}`;
+    document.title = `WhatchaSay? — ${connected ? t('w.try.title') : t('w.ai.title')}`;
   });
 
   async function refresh() {
@@ -102,6 +88,7 @@
     checking = false;
     settings = await loadSettings();
     await refresh();
+    if (check.ok) changing = false;
   }
 
   async function checkOs() {
@@ -149,192 +136,150 @@
     </div>
   </header>
 
-  <div class="stage">
-    <aside class="buddy">
-      <Speech mood={speech.mood} text={speech.text} size={170} />
-    </aside>
+  {#if loaded}
+    <main>
+      <div class="intro">
+        <div class="face"><Mascot {mood} size={92} follow react sparks label="WhatchaSay?" /></div>
+        <div>
+          <h1>{connected ? t('w.try.title') : t('w.ai.title')}</h1>
+          <p class="muted">{connected ? t('w.try.lead') : t('w.ai.lead')}</p>
+        </div>
+      </div>
 
-    <main class="content">
-      <ol class="steps" aria-label="steps">
-        {#each STEPS as s, i (s)}
-          <li>
-            <button
-              type="button"
-              class:on={i === step}
-              class:past={i < step}
-              aria-current={i === step ? 'step' : undefined}
-              onclick={() => (step = i)}
-            >
-              <span class="num">{i < step ? '✓' : i + 1}</span>{t(`w.step.${s}` as PageKey)}
-            </button>
-          </li>
-        {/each}
-      </ol>
-
-      {#if loaded}
-        {#if step === 0}
-          <section class="sheet">
-            <h1><span class="marker">{t('w.ai.title')}</span></h1>
-            {#if connected && status && !check}
-              {@const def = getProvider(status.active)}
-              <p class="done-row">
-                <ProviderTile {def} size={40} />
-                <strong>{def.name}</strong>
-                <span class="tag">✓ {t('w.ai.connected')}</span>
-              </p>
-            {:else}
-              <ol class="todo">
-                <li>
-                  <span>{t('w.ai.1')}</span>
-                  <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
-                    >{t('w.ai.1.btn')} ↗</a
-                  >
-                </li>
-                <li><span>{t('w.ai.2')}</span></li>
-                <li>
-                  <span>{t('w.ai.3')}</span>
-                  <div class="keyrow">
-                    <input
-                      type="password"
-                      autocomplete="off"
-                      spellcheck="false"
-                      placeholder="AIza… / AQ.…"
-                      aria-label="Gemini API key"
-                      bind:value={key}
-                      onfocus={() => (keyFocused = true)}
-                      onblur={() => (keyFocused = false)}
-                      onpaste={() => setTimeout(() => void checkGemini(), 0)}
-                      onkeydown={(e) => e.key === 'Enter' && checkGemini()}
-                    />
-                    <button
-                      type="button"
-                      class="primary"
-                      disabled={!key.trim() || checking}
-                      onclick={checkGemini}>{checking ? t('hub.checking') : t('hub.check')}</button
-                    >
-                  </div>
-                  <p class="result" role="status" aria-live="polite">
-                    {#if check?.ok}
-                      <span class="tag">✓ {t('w.ai.connected')}</span>
-                      <span class="muted">{check.degraded ? t('hub.degraded') : check.model}</span>
-                    {:else if check && !check.ok}
-                      <span class="err">{geminiError(check)}</span>
-                    {/if}
-                  </p>
-                </li>
-              </ol>
-            {/if}
-
-            <details bind:open={showOthers}>
-              <summary>{t('w.ai.other')}</summary>
-              {#if showOthers}
-                <div class="others">
-                  <ProviderHub
-                    bind:settings
-                    {t}
-                    showMascot={false}
-                    onCheck={(s) => (hubState = s)}
-                    onConnected={() => refresh()}
-                  />
-                </div>
-              {/if}
-            </details>
-          </section>
-        {:else if step === 1}
-          <section class="sheet">
-            <h1><span class="marker">{t('w.subs.title')}</span> <small>{t('w.subs.optional')}</small></h1>
-            <ol class="todo">
-              <li>
-                <span>{t('w.subs.1')}</span>
-                <a class="btn" href={OS_SIGNUP} target="_blank" rel="noopener noreferrer"
-                  >{t('w.subs.1.btn')} ↗</a
-                >
-              </li>
-              <li>
-                <span>{t('w.subs.2')}</span>
-                <a class="btn" href={OS_CONSUMERS} target="_blank" rel="noopener noreferrer"
-                  >{t('w.subs.2.btn')} ↗</a
-                >
-              </li>
-              <li>
-                <span>{t('w.subs.3')}</span>
-                <div class="keyrow">
-                  <input
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-label="OpenSubtitles API key"
-                    bind:value={osKey}
-                    onfocus={() => (osFocused = true)}
-                    onblur={() => (osFocused = false)}
-                    onpaste={() => setTimeout(() => void checkOs(), 0)}
-                    onkeydown={(e) => e.key === 'Enter' && checkOs()}
-                  />
-                  <button
-                    type="button"
-                    class="primary"
-                    disabled={!osKey.trim() || osState === 'checking'}
-                    onclick={checkOs}>{t('w.subs.check')}</button
-                  >
-                </div>
-                <p class="result" role="status" aria-live="polite">
-                  {#if osState === 'ok'}<span class="tag">✓ {t('w.subs.ok')}</span>{/if}
-                  {#if osState === 'bad'}<span class="err">{t('w.subs.bad')}</span>{/if}
-                </p>
-              </li>
-            </ol>
-          </section>
-        {:else}
-          <section class="sheet">
-            <h1><span class="marker">{t('w.try.title')}</span></h1>
-            <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
-            <div class="finish">
-              <div>
-                <h2>{t('w.done.title')}</h2>
-                <p class="muted">{t('w.done.text')}</p>
-                <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
-                  >{t('w.done.youtube')} ↗</a
+      {#if connected && status && !changing}
+        {@const def = getProvider(status.active)}
+        <p class="done-row">
+          <ProviderTile {def} size={28} />
+          <span>{def.name}</span>
+          <span class="ok">✓ {t('w.ai.connected')}</span>
+          <button type="button" class="link" onclick={() => (changing = true)}>{t('w.ai.change')}</button>
+        </p>
+      {:else}
+        <section class="card">
+          <ol class="todo">
+            <li>
+              <span>{t('w.ai.1')}</span>
+              <a class="btn mark" href={gemini.keyUrl} target="_blank" rel="noopener noreferrer"
+                >{t('w.ai.1.btn')} ↗</a
+              >
+            </li>
+            <li>
+              <span>{t('w.ai.2')}</span>
+              <div class="keyrow">
+                <input
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="AIza… / AQ.…"
+                  aria-label="Gemini API key"
+                  bind:value={key}
+                  onfocus={() => (keyFocused = true)}
+                  onblur={() => (keyFocused = false)}
+                  onpaste={() => setTimeout(() => void checkGemini(), 0)}
+                  onkeydown={(e) => e.key === 'Enter' && checkGemini()}
+                />
+                <button type="button" disabled={!key.trim() || checking} onclick={checkGemini}
+                  >{checking ? t('hub.checking') : t('hub.check')}</button
                 >
               </div>
-              <dl class="keys" aria-label={t('w.keys')}>
-                <dt><kbd>Space</kbd></dt>
-                <dd>{t('w.key.space')}</dd>
-                <dt><kbd>{formatHotkey(settings.hotkeys.save)}</kbd></dt>
-                <dd>{t('w.key.s')}</dd>
-                <dt><kbd>{formatHotkey(settings.hotkeys.explain)}</kbd></dt>
-                <dd>{t('w.key.e')}</dd>
-              </dl>
-            </div>
-          </section>
-        {/if}
+              <p class="result" role="status" aria-live="polite">
+                {#if check?.ok}
+                  <span class="ok">✓ {t('w.ai.connected')}</span>
+                  {#if check.degraded}<span class="muted">{t('hub.degraded')}</span>{/if}
+                {:else if check && !check.ok}
+                  <span class="err">{geminiError(check)}</span>
+                {/if}
+              </p>
+            </li>
+          </ol>
 
-        <nav class="nav">
-          {#if step > 0}
-            <button type="button" class="ghost" onclick={() => step--}>← {t('w.back')}</button>
-          {:else}
-            <span></span>
-          {/if}
-          {#if step < STEPS.length - 1}
-            <span class="right">
-              {#if (step === 0 && !connected) || (step === 1 && osState !== 'ok')}
-                <button type="button" class="ghost" onclick={() => step++}
-                  >{step === 1 ? t('w.subs.skip') : t('w.later')}</button
+          <details bind:open={showOthers}>
+            <summary>{t('w.ai.other')}</summary>
+            {#if showOthers}
+              <div class="others">
+                <ProviderHub
+                  bind:settings
+                  {t}
+                  showMascot={false}
+                  onCheck={(s) => (hubState = s)}
+                  onConnected={() => refresh()}
+                />
+              </div>
+            {/if}
+          </details>
+        </section>
+      {/if}
+
+      {#if connected}
+        <section class="card">
+          <DemoScene {settings} {t} ready={connected} onstate={(s) => (demoState = s)} />
+        </section>
+
+        <div class="next">
+          <p>{t('w.done.text')}</p>
+          <a class="btn mark" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"
+            >{t('w.done.youtube')} ↗</a
+          >
+        </div>
+        <p class="keys muted" aria-label={t('w.keys')}>
+          <kbd>Space</kbd>
+          {t('w.key.space')} · <kbd>{formatHotkey(settings.hotkeys.save)}</kbd>
+          {t('w.key.s')} · <kbd>{formatHotkey(settings.hotkeys.explain)}</kbd>
+          {t('w.key.e')}
+        </p>
+
+        <!-- For those who want it: subtitles for films that come without them. -->
+        <details class="extra">
+          <summary>{t('w.subs.title')}</summary>
+          <p class="muted">{t('w.subs.lead')}</p>
+          <ol class="todo">
+            <li>
+              <span>{t('w.subs.1')}</span>
+              <a class="btn" href={OS_SIGNUP} target="_blank" rel="noopener noreferrer"
+                >{t('w.subs.1.btn')} ↗</a
+              >
+            </li>
+            <li>
+              <span>{t('w.subs.2')}</span>
+              <a class="btn" href={OS_CONSUMERS} target="_blank" rel="noopener noreferrer"
+                >{t('w.subs.2.btn')} ↗</a
+              >
+            </li>
+            <li>
+              <span>{t('w.subs.3')}</span>
+              <div class="keyrow">
+                <input
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="OpenSubtitles API key"
+                  bind:value={osKey}
+                  onfocus={() => (osFocused = true)}
+                  onblur={() => (osFocused = false)}
+                  onpaste={() => setTimeout(() => void checkOs(), 0)}
+                  onkeydown={(e) => e.key === 'Enter' && checkOs()}
+                />
+                <button type="button" disabled={!osKey.trim() || osState === 'checking'} onclick={checkOs}
+                  >{t('w.subs.check')}</button
                 >
-              {/if}
-              <button type="button" class="mark" onclick={() => step++}>{t('w.next')} →</button>
-            </span>
-          {/if}
-        </nav>
+              </div>
+              <p class="result" role="status" aria-live="polite">
+                {#if osState === 'ok'}<span class="ok">✓ {t('w.subs.ok')}</span>{/if}
+                {#if osState === 'bad'}<span class="err">{t('w.subs.bad')}</span>{/if}
+              </p>
+            </li>
+          </ol>
+        </details>
       {/if}
     </main>
-  </div>
+  {/if}
 </div>
 
 <style>
   .page {
-    max-width: 1120px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 24px 28px 80px;
+    padding: 24px 24px 80px;
   }
 
   header {
@@ -345,7 +290,7 @@
 
   header :global(.logo) {
     display: block;
-    height: 30px;
+    height: 26px;
     width: auto;
   }
 
@@ -355,7 +300,7 @@
   }
 
   .lang button {
-    min-height: 32px;
+    min-height: 30px;
     padding: 2px 10px;
     font-size: 13px;
     box-shadow: none;
@@ -367,113 +312,48 @@
     color: var(--bg);
   }
 
-  .stage {
+  main {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 48px;
-    align-items: start;
-    margin-top: 28px;
+    gap: 20px;
+    margin-top: 40px;
   }
 
-  .buddy {
-    position: sticky;
-    top: 28px;
-    padding-top: 8px;
+  .intro {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 20px;
+    align-items: center;
   }
 
-  .steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0 0 18px;
-    padding: 0;
-    list-style: none;
-  }
-
-  .steps button {
-    min-height: 36px;
-    padding: 4px 12px 4px 5px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--muted);
-    font-weight: 750;
-  }
-
-  .steps button.on {
+  .face {
+    display: grid;
+    place-items: center;
+    width: 104px;
     color: var(--text);
   }
 
-  .num {
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    margin-right: 6px;
-    border: 2px solid currentColor;
-    border-radius: 50%;
-    font-size: 12px;
-  }
-
-  .on .num {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  .past .num {
-    border-color: var(--text);
-    background: var(--text);
-    color: var(--bg);
-  }
-
-  /* A sheet of paper with a hard offset shadow: the comic panel the mascot talks about. */
-  .sheet {
-    display: grid;
-    gap: 18px;
-    padding: 28px 30px;
-    border: 2.5px solid var(--text);
-    border-radius: 24px;
-    background: var(--surface);
-    box-shadow: 6px 6px 0 var(--text);
-  }
-
   h1 {
-    margin: 0;
-    font-size: clamp(26px, 3.2vw, 36px);
-    line-height: 1.1;
-  }
-
-  h1 small {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 20px;
-  }
-
-  /* A raspberry marker stroke under the step's key words. */
-  .marker {
-    background: linear-gradient(
-      transparent 62%,
-      var(--accent-soft) 62%,
-      var(--accent-soft) 92%,
-      transparent 92%
-    );
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
+    margin: 0 0 6px;
+    font-size: clamp(24px, 3vw, 30px);
+    line-height: 1.15;
   }
 
   p {
     margin: 0;
   }
 
+  .card {
+    display: grid;
+    gap: 16px;
+    padding: 22px 24px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+  }
+
   .todo {
     display: grid;
-    gap: 18px;
+    gap: 16px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -484,24 +364,25 @@
     position: relative;
     display: grid;
     gap: 10px;
-    padding-left: 46px;
+    padding-left: 38px;
     counter-increment: todo;
     font-size: 16px;
-    font-weight: 650;
+    font-weight: 600;
   }
 
   .todo li::before {
     content: counter(todo);
     position: absolute;
     left: 0;
-    top: -3px;
+    top: -1px;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 2.5px solid var(--text);
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
-    font-weight: 900;
+    background: var(--sunken);
+    font-size: 13px;
+    font-weight: 800;
   }
 
   .todo .btn {
@@ -516,7 +397,7 @@
 
   .keyrow input {
     flex: 1;
-    min-width: 240px;
+    min-width: 220px;
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
 
@@ -525,92 +406,79 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-    min-height: 24px;
+    min-height: 22px;
     font-size: 14px;
   }
 
-  .tag {
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 13px;
-    font-weight: 800;
+  .ok {
+    font-weight: 750;
+    color: var(--accent-text);
   }
 
   .done-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    font-weight: 650;
+  }
+
+  .link {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   details {
-    border-top: 2px dashed var(--line);
-    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+
+  details.extra {
+    display: grid;
+    gap: 12px;
+  }
+
+  details.extra[open] {
+    padding-bottom: 4px;
+  }
+
+  details.extra > p,
+  details.extra > ol {
+    margin-top: 12px;
   }
 
   summary {
     cursor: pointer;
-    font-weight: 750;
+    font-weight: 650;
     color: var(--muted);
   }
 
   .others {
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
-  .finish {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 24px;
-    align-items: start;
-  }
-
-  .finish > div {
-    display: grid;
-    gap: 10px;
-  }
-
-  .finish .btn {
-    justify-self: start;
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .keys {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px 12px;
-    margin: 0;
-    font-size: 14px;
+    font-size: 13px;
   }
 
-  dd {
-    margin: 0;
-    color: var(--muted);
-  }
-
-  .nav {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 22px;
-  }
-
-  .right {
-    display: flex;
-    gap: 8px;
-  }
-
-  @media (max-width: 860px) {
-    .stage {
+  @media (max-width: 560px) {
+    .intro {
       grid-template-columns: 1fr;
-      gap: 20px;
-    }
-
-    .buddy {
-      position: static;
-    }
-
-    .finish {
-      grid-template-columns: 1fr;
+      justify-items: start;
     }
   }
 </style>

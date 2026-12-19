@@ -53,11 +53,17 @@ export const uiScenarios = {
     await driver.get(`${ctx.ext}/welcome.html`);
     await clearStorage(ctx);
     await driver.navigate().refresh();
-    await waitText(ctx, 'Открыть AI Studio');
+    await waitText(ctx, 'Получить ключ');
     await ctx.shot('welcome-1-light');
-    // Focusing the key field turns the mascot away: "no peeking".
+    // Focusing the key field turns the mascot away without a word: "no peeking".
     await driver.findElement(By.css('input[aria-label="Gemini API key"]')).click();
-    await waitText(ctx, 'я не подглядываю');
+    await driver.wait(
+      async () => driver.executeScript("return !!document.querySelector('.intro .turned')"),
+      4000,
+      'the mascot did not turn away',
+    );
+    const words = await driver.executeScript("return document.querySelector('.bubble') !== null");
+    if (words) throw new Error('the mascot should not talk');
     await ctx.sleep(600);
     await ctx.shot('welcome-1-peek');
 
@@ -75,14 +81,11 @@ export const uiScenarios = {
     await driver
       .findElement(By.xpath("//div[@class and contains(@class,'card')]//button[text()='Проверить']"))
       .click();
-    await waitText(ctx, 'Подключено');
+    // Connected: the same page goes straight on to the demo; OpenSubtitles stays folded away.
+    await waitText(ctx, 'Готово. Попробуйте');
     await ctx.shot('welcome-1-connected');
-
-    await driver.findElement(By.xpath("//button[contains(., 'Дальше')]")).click();
-    await waitText(ctx, 'Субтитры для фильмов');
-    await ctx.shot('welcome-3-subtitles');
-    await driver.findElement(By.xpath("//button[contains(., 'Пропустить')]")).click();
-    await waitText(ctx, 'Попробуйте прямо здесь');
+    const osOpen = await driver.executeScript("return document.querySelector('details.extra').open");
+    if (osOpen) throw new Error('OpenSubtitles should be folded away');
     await driver
       .findElement(By.xpath("//button[contains(@class,'hl') and contains(., 'Break a leg')]"))
       .click();
@@ -113,12 +116,12 @@ export const uiScenarios = {
     await waitText(ctx, 'Подключите нейросеть');
     await themed(ctx, 'options-ai', 'light');
     await themed(ctx, 'options-ai', 'dark');
-    // The mascot speaks only about a check, in its own bubble beside the button.
+    // After a check: a small face beside the plain result, no speech.
     await setStorage(ctx, { settings: { theme: 'light' } });
     await driver
       .findElement(ctx.By.xpath("//div[contains(@class,'card')]//button[text()='Проверить']"))
       .click();
-    await waitText(ctx, 'Подключено.');
+    await waitText(ctx, '✓ Подключено');
     await ctx.sleep(500);
     await ctx.shot('options-ai-check');
     await driver.get(`${ctx.ext}/options.html#learning`);
@@ -199,7 +202,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   // As a new user sees it: Gemini without a key yet.
   await setStorage(ctx, { settings: { theme: 'light', uiLang: 'ru', provider: 'gemini' } });
   await driver.navigate().refresh();
-  await waitText(ctx, 'Открыть AI Studio');
+  await waitText(ctx, 'Получить ключ');
   await save('2-welcome-connect');
 
   // 3. Provider center.
@@ -212,9 +215,7 @@ uiScenarios['ui-store-shots'] = async (ctx) => {
   await setStorage(ctx, { settings: { theme: 'dark', provider: 'custom', models: { custom: 'scene' } } });
   await driver.get(`${ctx.ext}/welcome.html`);
   await metrics(true);
-  await waitText(ctx, 'Пробуем');
-  await driver.executeScript(`[...document.querySelectorAll('.steps button')][2].click()`);
-  await waitText(ctx, 'Попробуйте прямо здесь');
+  await waitText(ctx, 'Готово. Попробуйте');
   await driver.executeScript(`document.querySelector('.scene .hl').click()`);
   await driver.wait(
     async () =>
