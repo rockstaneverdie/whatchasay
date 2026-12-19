@@ -1,5 +1,7 @@
 # WhatchaSay?
 
+![Click a word in the subtitles: the video pauses and a card explains what it means in this scene](docs/media/hero-en.gif)
+
 Chrome and Firefox extension for learning English from films, series and YouTube. Subtitles sit at the bottom of any
 HTML5 `<video>` like ordinary ones; click a word or a line (or select a fragment) and the video pauses while a short
 card shows the **word-for-word translation, what it really means in this scene, and why** — slang, idioms, wordplay,
@@ -9,6 +11,19 @@ link to the scene and go to Anki in one click. Subtitles switch on by themselves
 First run: choose an AI (free Google Gemini key in a minute, or OpenRouter, Groq, OpenAI, Anthropic, DeepSeek,
 Mistral, xAI, Ollama, LM Studio, any OpenAI-compatible server), get the key with a short animated guide, try a demo
 scene.
+
+| Saved phrases come back for review and go to Anki                                 | Paste any key: the provider is recognised and checked                                  |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![Review a saved phrase, then send all phrases to Anki](docs/media/review-en.gif) | ![Paste a key, the extension picks the provider and connects](docs/media/setup-en.gif) |
+
+<details>
+<summary>The 17-second promo</summary>
+
+![WhatchaSay promo: select a phrase, see what it means and why, save it, review it, send it to Anki](docs/media/promo-en.gif)
+
+</details>
+
+Russian versions are built locally, see [brand/motion](brand/motion/README.md).
 
 **Licence: MIT** — use it, change it, ship your own version; see [LICENSE](LICENSE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md).

@@ -36,7 +36,8 @@
     "zip:firefox": "wxt zip -b firefox --mv3",
     "build:e2e:chrome": "wxt build -b chrome --mode e2e",
     "e2e:chrome": "pnpm build:e2e:chrome && node scripts/e2e.mjs --chrome",
-    "try": "node scripts/try.mjs"
+    "try": "node scripts/try.mjs",
+    "motion": "node brand/motion/render.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
