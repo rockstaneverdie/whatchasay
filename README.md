@@ -1,13 +1,17 @@
 # WhatchaSay?
 
-Chrome and Firefox extension: a karaoke-style subtitle panel over any HTML5 `<video>`, plus an AI that explains slang,
-idioms, wordplay and references **in the context of the scene**. Click a word or a line (or select a fragment) — the
-video pauses and a short card explains it; press Space to continue, S to save it. Saved phrases come back for spaced
-review with a link to the scene. On YouTube the video's captions load by themselves.
+Chrome and Firefox extension for learning English from films, series and YouTube. Subtitles sit at the bottom of any
+HTML5 `<video>` like ordinary ones; click a word or a line (or select a fragment) and the video pauses while a short
+card shows the **word-for-word translation, what it really means in this scene, and why** — slang, idioms, wordplay,
+references, without spoilers. Space continues, S saves the phrase. Saved phrases come back for spaced review with a
+link to the scene and go to Anki in one click. Subtitles switch on by themselves on YouTube and in many players.
 
-First run: the extension opens a welcome page — connect an AI (free Google Gemini key in a minute, or OpenRouter,
-Groq, OpenAI, Anthropic, DeepSeek, Mistral, xAI, Ollama, LM Studio, any OpenAI-compatible server), pick your level,
-try a demo scene.
+First run: choose an AI (free Google Gemini key in a minute, or OpenRouter, Groq, OpenAI, Anthropic, DeepSeek,
+Mistral, xAI, Ollama, LM Studio, any OpenAI-compatible server), get the key with a short animated guide, try a demo
+scene.
+
+**Licence: MIT** — use it, change it, ship your own version; see [LICENSE](LICENSE) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Spec: [docs/TZ.md](docs/TZ.md) · decisions: [docs/decisions.md](docs/decisions.md) · ideas parked:
 [docs/proposals.md](docs/proposals.md) · privacy: [docs/privacy.md](docs/privacy.md) · Chrome Web Store listing:
@@ -62,7 +66,7 @@ Hotkeys (configurable): `Alt+L` panel, `E` explain current line, `S` save the op
 What automation cannot cover (see docs/decisions.md):
 
 1. Fresh Chrome profile → load `.output/chrome-mv3` → the welcome page opens.
-2. **Открыть Google AI Studio** → create a key → paste it: “Подключено · gemini-… · ответ за … с”.
+2. Choose Google Gemini → **Получить ключ** → create a key → paste it: “Подключено · gemini-…-flash-lite · ответ за … с”.
 3. Open a YouTube video with English captions in a normal (not automated) window: the panel fills by
    itself and YouTube’s own captions hide. Under WebDriver YouTube returns empty captions (D-020).
 4. Click a word → the card explains it; **S** saves it; the toolbar badge shows 1; Review → “К сцене”
@@ -110,9 +114,22 @@ scripts/         fixture server/media, mock AI server, WebDriver E2E
 
 ## Privacy
 
-No telemetry. API keys live in `browser.storage.local` and are only read by the background. When you ask for an
-explanation, the chosen AI provider receives the show info you entered, the episode subtitle text (or a window of it)
-and the selected line/words. Video and audio are never sent anywhere.
+No telemetry, no server of our own. API keys live in `browser.storage.local` and are only read by the background. When
+you ask for an explanation, the chosen AI provider receives the show info, the subtitle text up to that line (or a
+window of it) and the selected words. Video is never sent; about 20 s of audio go to Gemini only when you press
+"Match by sound". Full policy: [docs/privacy.md](docs/privacy.md).
+
+## Contributing
+
+Issues and pull requests are welcome. Before a pull request: `pnpm lint` and `pnpm test` must pass; for anything that
+touches the overlay or the pages, run `pnpm e2e:chrome` (and `pnpm e2e` for Firefox). Design and product decisions are
+logged in [docs/decisions.md](docs/decisions.md) — add an entry when you change behaviour. Keep test texts invented
+(no copyrighted dialogue).
+
+## Licence
+
+[MIT](LICENSE). Bundled fonts and icons keep their own licences, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Eval
 

@@ -2,7 +2,14 @@
   "name": "whatchasay",
   "description": "Learn English from videos: subtitles you can click, explained by the AI you choose",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rockstaneverdie/whatchasay.git"
+  },
+  "homepage": "https://github.com/rockstaneverdie/whatchasay",
+  "bugs": "https://github.com/rockstaneverdie/whatchasay/issues",
   "type": "module",
   "scripts": {
     "dev": "wxt -b chrome",
