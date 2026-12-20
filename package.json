@@ -2,7 +2,7 @@
   "name": "whatchasay",
   "description": "Learn English from videos: subtitles you can click, explained by the AI you choose",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "license": "MIT",
   "repository": {
     "type": "git",
