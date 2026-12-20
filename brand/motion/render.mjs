@@ -77,7 +77,9 @@ try {
   if (!duration) throw new Error(`scene "${scene}" did not load`);
 
   const shot = async (t) => {
-    await driver.executeScript(`window.render(${t}); return document.body.offsetHeight;`);
+    await driver.executeAsyncScript(
+      `const done = arguments[arguments.length - 1]; Promise.resolve(window.render(${t})).then(() => done(document.body.offsetHeight), (e) => done(String(e)));`,
+    );
     return Buffer.from(await driver.takeScreenshot(), 'base64');
   };
 
