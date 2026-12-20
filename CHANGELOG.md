@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 — 2026-12-20
+
+- The extension's name and store summary are translated: Russian-speaking users see the Russian summary
+  in Chrome Web Store and Firefox Add-ons (`_locales`).
+- First version listed on addons.mozilla.org.
+
 ## 2.0.0 — 2026-12-19
 
 WhatchaSay? 2.0: now for Chrome (Manifest V3) as well as Firefox, rebuilt around a calmer interface,
