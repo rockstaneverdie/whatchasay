@@ -21,6 +21,7 @@ import { buildTrack, trackFromFile } from '../core/subtitles/track';
 import { listPageTracks, readPageTrack } from '../core/player/page-tracks';
 import {
   englishSibling,
+  dirOf,
   listPageFiles,
   readPageFile,
   watchPageFiles,
@@ -326,7 +327,14 @@ export class SubtextApp {
     const lift = setTimeout(() => safe(() => this.host?.ensureOnTop() && this.reposition()), 150);
     this.videoCleanup.push(() => clearTimeout(lift));
 
-    this.lastSrc = video.currentSrc || video.src;
+    const src = video.currentSrc || video.src;
+    if (this.lastSrc && src !== this.lastSrc) {
+      // Back from another video (a preroll ad the player showed in its own element) to a new
+      // stream: files downloaded before belong to what played earlier.
+      this.sourceSince = performance.now();
+      this.autoTried.clear();
+    }
+    this.lastSrc = src;
     this.state.playing = !video.paused;
     this.reposition();
     if (this.state.playing) this.startLoop();
@@ -393,10 +401,32 @@ export class SubtextApp {
     if (!v) return;
     const src = v.currentSrc || v.src;
     if (!src || src === this.lastSrc) return;
-    this.siblingFiles = [];
     const hadSource = this.lastSrc !== '';
     this.lastSrc = src;
-    if (hadSource) setTimeout(() => void this.restoreForPage(true), 300);
+    if (!hadSource) return;
+    // Files the player downloads from now on belong to the new video (another episode or voice-over).
+    this.sourceSince = performance.now();
+    // Nothing is switched on by itself until the restore below has cleared the previous video's
+    // track: the player often fetches the new subtitle file within those 300 ms, and the restore
+    // would wipe what was just switched on (hdrezka, changing the voice-over).
+    this.restoreSettled = false;
+    this.autoTried.clear();
+    setTimeout(() => void this.restoreForPage(true), 300);
+  }
+
+  /** `performance.now()` when the current source started; 0 for the first one. */
+  private sourceSince = 0;
+  /** When each page file was last downloaded (siblings take the time of the file they were found from). */
+  private fileSeenAt = new Map<string, number>();
+
+  /** Folder of the subtitle file the page downloaded last: where the current video's files live. */
+  private newestFileDir = '';
+
+  /** A page file the player loaded for the current video, not for an earlier one. */
+  private isCurrentFile(url: string): boolean {
+    if (dirOf(url) === this.newestFileDir) return true;
+    // The player may fetch the subtitles a moment before it hands the new stream to the video.
+    return (this.fileSeenAt.get(url) ?? 0) >= this.sourceSince - 3000;
   }
 
   /** Index offset that tells page files apart from text tracks in one list. */
@@ -412,6 +442,15 @@ export class SubtextApp {
     }
     const files = listPageFiles();
     const all = [...files, ...this.siblingFiles.filter((s) => !files.some((f) => f.url === s.url))];
+    this.fileSeenAt.clear();
+    const newest = files.at(-1);
+    this.newestFileDir = newest ? dirOf(newest.url) : '';
+    for (const f of files) {
+      const at = f.seenAt ?? 0;
+      this.fileSeenAt.set(f.url, Math.max(this.fileSeenAt.get(f.url) ?? 0, at));
+      const sibling = englishSibling(f.url);
+      if (sibling) this.fileSeenAt.set(sibling, Math.max(this.fileSeenAt.get(sibling) ?? 0, at));
+    }
     this.state.pageTracks = [
       ...listPageTracks(this.video),
       ...all.map((f, i) => ({
@@ -425,10 +464,15 @@ export class SubtextApp {
     this.maybeAutoPageTrack();
   };
 
-  /** The player loaded only a local-language file: look for the English one beside it. */
+  /**
+   * The player loaded only a local-language file: look for the English one beside it. Folder by
+   * folder: each episode and voice-over has its own, and an English file of an earlier one does
+   * not make the search for the current one unnecessary.
+   */
   private findEnglishSiblings(files: PageFile[]) {
-    if (files.some((f) => f.lang === 'en')) return;
+    const withEnglish = new Set(files.filter((f) => f.lang === 'en').map((f) => dirOf(f.url)));
     for (const f of files) {
+      if (withEnglish.has(dirOf(f.url))) continue;
       const url = englishSibling(f.url);
       if (!url || this.siblingTried.has(url)) continue;
       this.siblingTried.add(url);
@@ -496,20 +540,30 @@ export class SubtextApp {
   private maybeAutoPageTrack() {
     if (!this.restoreSettled || this.state.track || !this.video) return;
     if (!this.state.settings.sources.autoPageTracks) return;
-    const list = this.state.pageTracks;
-    // The newest English one (a player that switched episodes still has the old files in its list),
-    // else one in an unknown language. Subtitles known to be in another language are never put on
-    // by themselves: the viewer is here for English.
+    // A player that switched episodes or voice-overs still has the old files in its list: only files
+    // it downloaded for the current video count.
+    const list = this.state.pageTracks.filter((tr) => !tr.url || this.isCurrentFile(tr.url));
+    const seenAt = (tr: PageTrackChoice) => (tr.url ? (this.fileSeenAt.get(tr.url) ?? 0) : 0);
+    // The newest English one, else one in an unknown language. Subtitles known to be in another
+    // language are never put on by themselves: the viewer is here for English.
     const english = (tr: PageTrackChoice) => /^en/i.test(tr.lang ?? '') || /english/i.test(tr.label);
+    const newestEnglish = list
+      .filter(english)
+      .reduce<PageTrackChoice | undefined>(
+        (best, tr) => (!best || seenAt(tr) >= seenAt(best) ? tr : best),
+        undefined,
+      );
     // A downloaded file without a known language may be anything (a commentary, a forced track).
-    const pick = list.filter(english).at(-1) ?? list.find((tr) => !tr.lang && !tr.url);
+    const pick = newestEnglish ?? list.find((tr) => !tr.lang && !tr.url);
     if (!pick) return;
-    const key = `${this.mediaKey}#${pick.index}`;
+    const key = `${this.mediaKey}#${pick.url ?? pick.index}`;
     if (this.autoTried.has(key)) return;
     this.autoTried.add(key);
     void this.importPageTrack(pick.index, true).then((ok) => {
-      // Cues of a page track sometimes arrive late; let a later track event try again.
-      if (!ok) this.autoTried.delete(key);
+      // Cues of a page track sometimes arrive late; let a later track event try again. Not for a
+      // file: reading it again shows up in the page's resource list, which would ask once more and
+      // loop (thousands of requests a minute when the server refuses us).
+      if (!ok && !pick.url) this.autoTried.delete(key);
     });
   }
 

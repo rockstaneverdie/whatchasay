@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Subtitle files a player loaded from another server open again ("These subtitles won’t open" in
+  Firefox), and a refused file is no longer requested over and over.
+- Changing the voice-over or episode in players such as hdrezka’s keeps the English subtitles on,
+  and no longer switches on the file of the previous voice-over.
+
 ## 2.0.1 — 2026-12-20
 
 - The extension's name and store summary are translated: Russian-speaking users see the Russian summary

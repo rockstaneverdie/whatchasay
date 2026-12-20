@@ -13,6 +13,8 @@ export interface PageFile {
   url: string;
   label: string;
   lang?: string;
+  /** When the page last downloaded it, on the frame's `performance.now()` clock (0 if unknown). */
+  seenAt?: number;
 }
 
 /** Preview-thumbnail sprites are WebVTT too (`collection.vtt`, `thumbnails.vtt`), but hold images. */
@@ -98,22 +100,38 @@ export function subtitleFilesFrom(urls: string[]): PageFile[] {
  * (250 entries by default) long before the episode starts, and later entries never reach it; an
  * observer still sees them.
  */
-const observed: string[] = [];
+const observed = new Map<string, number>();
 
+/**
+ * Subtitle files of this frame, oldest download first. A file the player fetches again (the viewer
+ * went back to a voice-over) moves to the end with its new time.
+ */
 export function listPageFiles(perf: Performance = performance): PageFile[] {
-  return subtitleFilesFrom([...perf.getEntriesByType('resource').map((e) => e.name), ...observed]);
+  const seen = new Map(observed);
+  for (const e of perf.getEntriesByType('resource')) {
+    seen.set(e.name, Math.max(seen.get(e.name) ?? 0, e.startTime));
+  }
+  const files = subtitleFilesFrom([...seen.keys()]).map((f) => ({ ...f, seenAt: seen.get(f.url) ?? 0 }));
+  return files.sort((a, b) => a.seenAt - b.seenAt);
+}
+
+/** The folder a file sits in: origin and path up to the last slash, without the query. */
+export function dirOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.origin + u.pathname.slice(0, u.pathname.lastIndexOf('/') + 1);
+  } catch {
+    return url;
+  }
 }
 
 /** Calls back whenever the page downloads another subtitle file; returns the stop function. */
 export function watchPageFiles(onChange: () => void): () => void {
   if (typeof PerformanceObserver === 'undefined') return () => {};
   const obs = new PerformanceObserver((list) => {
-    const subs = list
-      .getEntries()
-      .map((e) => e.name)
-      .filter((n) => classifySubtitle(n, undefined));
+    const subs = list.getEntries().filter((e) => classifySubtitle(e.name, undefined));
     if (subs.length === 0) return;
-    for (const n of subs) if (!observed.includes(n)) observed.push(n);
+    for (const e of subs) observed.set(e.name, Math.max(observed.get(e.name) ?? 0, e.startTime));
     onChange();
   });
   try {
@@ -131,12 +149,33 @@ export function looksLikeImageTrack(cues: RawCue[]): boolean {
   return images / cues.length > 0.5;
 }
 
+/**
+ * A player's XHR sends cookies only to its own origin. A subtitle server on another host that
+ * answers `Access-Control-Allow-Origin: *`, or names the page's origin without allowing
+ * credentials, refuses the same request with cookies (seen in Firefox: "these subtitles won't
+ * open"). So first as the player did, then with cookies for servers that want them.
+ */
+async function fetchBytes(url: string, doFetch: typeof fetch): Promise<Uint8Array | null> {
+  for (const credentials of ['same-origin', 'include'] as const) {
+    let res: Response;
+    try {
+      res = await doFetch(url, { credentials });
+    } catch {
+      continue; // refused (CORS) or blocked: try with cookies
+    }
+    if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    // The server answered. Only a refusal may change with cookies.
+    if (res.status !== 401 && res.status !== 403) return null;
+  }
+  return null;
+}
+
 /** Reads a file the page already loaded. Empty when it cannot be read or is not subtitles. */
 export async function readPageFile(url: string, doFetch: typeof fetch = fetch): Promise<RawCue[]> {
   try {
-    const res = await doFetch(url, { credentials: 'include' });
-    if (!res.ok) return [];
-    const text = decodeSubtitleBytes(new Uint8Array(await res.arrayBuffer())).text;
+    const bytes = await fetchBytes(url, doFetch);
+    if (!bytes) return [];
+    const text = decodeSubtitleBytes(bytes).text;
     const { cues } = parseSubtitles(text, fileName(url));
     return looksLikeImageTrack(cues) ? [] : cues;
   } catch {

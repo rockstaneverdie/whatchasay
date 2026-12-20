@@ -533,3 +533,29 @@ does not show two question marks.
 - The README GIFs (`docs/media`, about 22 MB) are left out of the source archive for Mozilla.
 - The extension's own interface language is unchanged: it follows the setting in Options
   (`uiLang`), not the browser's language.
+
+## D-034 — Page files: read like the player, pick only the current video's
+
+2026-12-20. Owner feedback (Firefox): on a Sopranos site the overlay said "These subtitles won't
+open" while the player showed them; on hdrezka (Gravity Falls) changing the voice-over sometimes
+left "No subtitles yet".
+
+- **Reading a file again.** It was fetched with cookies (`credentials: 'include'`). A subtitle server
+  on another host that answers `Access-Control-Allow-Origin: *`, or names the page's origin without
+  `Access-Control-Allow-Credentials`, refuses that, although the player's own XHR (cookies only to its
+  origin) worked. It is now read without cookies first and with them only after a refusal. Checked in
+  Firefox on a local two-origin page: before, both kinds of server refused; after, both work.
+- **No request loop.** A failed automatic read was retried on the next resource event, and the read
+  itself is such an event: about 4,600 requests in 8 s against a refusing server. Only text tracks
+  (whose cues may arrive late) are retried now; a file is tried once per video.
+- **Changing the voice-over or episode.** The player keeps its `<video>`, sets a new stream and
+  fetches `…/<folder>/rus.vtt` from another folder. Three things went wrong: the 300 ms restore after
+  a source change could wipe a file switched on in between, and the "already tried" mark (by list
+  position) kept it from coming back; the English file was looked for only while no English file was
+  listed at all, so an earlier voice-over's one stopped the search; and the newest English file in
+  the list could be an earlier voice-over's, whose cut is longer (21:09 against 20:16). Now nothing
+  is switched on until that restore has run, "tried" is per file and cleared on a new source, the
+  English neighbour is looked for folder by folder, and only files of the current video count: those
+  downloaded since the source changed, or in the folder of the newest file (the player may show a
+  preroll in another `<video>` first). Files are listed by their latest download.
+- Not checked live: the Sopranos site shows a "are you human" check to automated browsers.
