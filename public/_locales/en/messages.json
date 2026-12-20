@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "WhatchaSay?",
+    "description": "Extension name in the browser and the store. The brand stays as it is in every language."
+  },
+  "extDescription": {
+    "message": "Subtitles on any video: click a phrase you missed for its translation and meaning in this scene. Review it or send it to Anki.",
+    "description": "Store summary and extension description, at most 132 characters (store/chrome-web-store.md)."
+  }
+}

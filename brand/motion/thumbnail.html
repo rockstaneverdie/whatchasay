@@ -1,0 +1,188 @@
+<!doctype html>
+<!--
+  YouTube thumbnail, 1280×720. The picture is a real frame of the extension recorded by capture.mjs
+  (Sintel, CC BY 3.0) with the highlighted word from the "kindred" card frame; the answer is reduced
+  to the card's one-line meaning. Rendered by thumbnail.mjs: thumbnail.html?lang=en|ru
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: 'Nunito';
+        font-weight: 200 1000;
+        src: url('../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
+          format('woff2');
+        unicode-range: U+0000-00FF, U+2000-206F;
+      }
+      @font-face {
+        font-family: 'Nunito';
+        font-weight: 200 1000;
+        src: url('../../node_modules/@fontsource-variable/nunito/files/nunito-cyrillic-wght-normal.woff2')
+          format('woff2');
+        unicode-range: U+0400-045F;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #0e0b0d;
+      }
+      #t {
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+        font-family: Nunito, sans-serif;
+        color: #fff;
+      }
+      /* 1920×1080 capture at scale 0.95, letterbox cropped; FX/FY move capture pixels onto the page */
+      #frame,
+      #hl img {
+        position: absolute;
+        width: 1824px;
+      }
+      #frame {
+        left: -230px;
+        top: -125px;
+      }
+      #shade {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(
+            90deg,
+            rgba(14, 11, 13, 0.95) 0%,
+            rgba(14, 11, 13, 0.85) 30%,
+            rgba(14, 11, 13, 0.25) 52%
+          ),
+          rgba(14, 11, 13, 0.12);
+      }
+      /* the highlighted word, cut from the card frame: the subtitle elsewhere is the plain frame */
+      #hl {
+        position: absolute;
+        overflow: hidden;
+        border-radius: 6px;
+      }
+      h1 {
+        position: absolute;
+        left: 64px;
+        top: 150px;
+        margin: 0;
+        font-size: 100px;
+        line-height: 1.02;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+      }
+      /* the answer, reduced to its one line */
+      #chip {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        padding: 12px 28px 16px;
+        border-radius: 22px;
+        background: rgba(26, 21, 24, 0.95);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+        font-size: 48px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      #chip::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -11px;
+        width: 22px;
+        height: 22px;
+        transform: translateX(-50%) rotate(45deg);
+        border-radius: 4px;
+        background: rgba(26, 21, 24, 0.95);
+      }
+      /* the mascot peeks up from the corner, "?" brow raised, eyes on the word */
+      #head {
+        position: absolute;
+        left: -14px;
+        top: 548px;
+        transform: rotate(9deg);
+        width: 330px;
+        height: 330px;
+        border-radius: 50%;
+        background: #ff3d71;
+        box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45);
+      }
+      #head .mascot {
+        position: absolute;
+        left: 62px;
+        top: 4px;
+        width: 206px !important;
+      }
+      #ptr {
+        position: absolute;
+        width: 56px;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+      }
+    </style>
+  </head>
+  <body>
+    <div id="t">
+      <img id="frame" />
+      <div id="shade"></div>
+      <div id="hl"><img id="hlimg" /></div>
+      <div id="chip"></div>
+      <h1 id="h"></h1>
+      <div id="head"></div>
+      <svg id="ptr" viewBox="0 0 24 24">
+        <path
+          d="M4 2.5v17.2l4.6-4.3 3 6.6 3.1-1.4-3-6.5h6.3z"
+          fill="#fff"
+          stroke="#0e0b0d"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+    <script src="lib/brand-data.js"></script>
+    <script src="lib/lib.js"></script>
+    <script>
+      const lang = new URLSearchParams(location.search).get('lang') === 'ru' ? 'ru' : 'en';
+      const TEXT = {
+        en: { h: 'Missed<br />a phrase?', a: 'soulmate' },
+        ru: { h: 'Не понял<br />фразу?', a: 'родственная душа' },
+      }[lang];
+      const $ = (id) => document.getElementById(id);
+      $('h').innerHTML = TEXT.h;
+      $('chip').textContent = TEXT.a;
+      // "?" pose, eyes turned up-right toward the word
+      const face = new window.M.Mascot($('head'), { color: '#2b0512' });
+      face.draw(window.M.POSES.curious, [5, -2.5]);
+
+      const S = 0.95;
+      const fx = (x) => x * S - 230;
+      const fy = (y) => y * S - 125;
+      // "kindred" in the capture: x 1076–1304, y 745–829
+      const W = { l: 1076, r: 1304, t: 745, b: 829 };
+      Object.assign($('hl').style, {
+        left: `${fx(W.l)}px`,
+        top: `${fy(W.t)}px`,
+        width: `${(W.r - W.l) * S}px`,
+        height: `${(W.b - W.t) * S}px`,
+      });
+      Object.assign($('hlimg').style, { left: `${-W.l * S}px`, top: `${-W.t * S}px` });
+      Object.assign($('chip').style, {
+        left: `${fx((W.l + W.r) / 2)}px`,
+        top: `${fy(W.t) - 30}px`,
+      });
+      Object.assign($('ptr').style, { left: `${fx(1250)}px`, top: `${fy(800)}px` });
+
+      const rec = `../../.output/motion/rec/${lang}/sintel`;
+      const load = (img, src) =>
+        new Promise((res) => {
+          img.onload = res;
+          img.src = src;
+        });
+      window.ready = Promise.all([
+        load($('frame'), `${rec}/play_17.jpg`),
+        load($('hlimg'), `${rec}/card.jpg`),
+        document.fonts.ready,
+      ]);
+    </script>
+  </body>
+</html>

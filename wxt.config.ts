@@ -20,15 +20,18 @@ export default defineConfig({
       'eval/reports/**',
       'test/fixtures/media/**',
       'store/screenshots/**',
+      // README GIFs (about 22 MB); brand/motion rebuilds them.
+      'docs/media/**',
     ],
   },
   manifest: ({ mode, browser }) => {
     const e2e = mode === 'e2e';
     const firefox = browser === 'firefox';
     return {
-      name: 'WhatchaSay?',
-      description:
-        'Learn English from videos: click any word or line in the subtitles and get a short explanation of the scene.',
+      // Name and summary come from public/_locales (en, ru): the store shows each language's own summary.
+      default_locale: 'en',
+      name: '__MSG_extName__',
+      description: '__MSG_extDescription__',
       // identity: the OpenRouter sign-in (launchWebAuthFlow). E2E builds get webRequest up front: tests
       // cannot click the permission grant (see D-008).
       // activeTab: the popup may read the current tab's URL to decide what to suggest.
