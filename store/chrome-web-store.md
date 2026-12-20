@@ -2,13 +2,18 @@
 
 Upload `.output/whatchasay-<version>-chrome.zip` (`pnpm zip:chrome`). Screenshots: `store/screenshots/`
 (1280×800, made by `pnpm e2e:chrome ui-`, see below). Privacy policy URL: publish `docs/privacy.md`
-(for example with GitHub Pages) and paste its address.
+(for example with GitHub Pages) and paste its address. The package's default language is English with a
+Russian translation (`public/_locales`), so the listing can have an English and a Russian page: fill the
+description, screenshots and promo tile for each.
 
 ## Name
 
 WhatchaSay? — learn English from videos
 
 ## Summary (132 characters max)
+
+The package carries both summaries in `public/_locales/{en,ru}/messages.json` (`extDescription`), so the
+store fills the summary of each listing language from the package. Change them there, then rebuild.
 
 RU: Субтитры на любом видео: кликните непонятную фразу — перевод и смысл в этой сцене. Повторяйте фразы и отправляйте в Anki.
 

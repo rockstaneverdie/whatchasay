@@ -519,3 +519,17 @@ does not show two question marks.
 - `Logo.svelte` is used everywhere the name appears (welcome, settings, popup, the key guide);
   `brand/logo-horizontal-color*.svg` are the main files, `-black`/`-white` the one-colour ones.
   The unused animated wordmark component was removed.
+
+## D-033 — Store name and summary from `_locales`
+
+2026-12-20. Owner request: a Russian listing in the Chrome Web Store.
+
+- The store builds a listing page per language only from the package's own translations, so the
+  manifest's `name` and `description` are `__MSG_…__` keys with
+  `default_locale: 'en'`, and `public/_locales/{en,ru}/messages.json` hold them (WXT copies `public/`
+  as is). Firefox reads the same files.
+- The name stays "WhatchaSay?" in both languages; the summaries are the ones written for the store
+  (store/chrome-web-store.md), each within the 132-character limit.
+- The README GIFs (`docs/media`, about 22 MB) are left out of the source archive for Mozilla.
+- The extension's own interface language is unchanged: it follows the setting in Options
+  (`uiLang`), not the browser's language.
